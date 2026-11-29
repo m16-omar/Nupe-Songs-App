@@ -1,11 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
+import '../core/network/api_session.dart';
 import '../services/storage_service.dart';
 
 class AuthController extends ChangeNotifier {
+  /// The backend marks a listener "online" if seen within 5 minutes, so a
+  /// heartbeat every 2 minutes keeps them online while the app is open.
+  static const Duration _heartbeatInterval = Duration(minutes: 2);
+
   bool _isAuthenticated = false;
   bool _isGuest = false;
   bool _isLoading = false;
@@ -14,6 +21,7 @@ class AuthController extends ChangeNotifier {
   String? _userEmail;
   String? _token;
   String? _refreshToken;
+  Timer? _heartbeatTimer;
 
   final StorageService _storage = StorageService();
   bool _isStorageInitialized = false;
@@ -27,7 +35,7 @@ class AuthController extends ChangeNotifier {
   String? get token => _token;
   String? get refreshToken => _refreshToken;
 
-  int _activePort = 8000;
+  int _activePort = 8082;
 
   String get baseUrl => ApiConstants.baseUrl;
 
@@ -36,6 +44,11 @@ class AuthController extends ChangeNotifier {
       await _storage.init();
       _isStorageInitialized = true;
     }
+  }
+
+  void _setAccessToken(String? token) {
+    _token = token;
+    ApiSession.accessToken = token;
   }
 
   Future<http.Response> _sendRequest(
@@ -51,20 +64,17 @@ class AuthController extends ChangeNotifier {
 
     if (ApiConstants.useLiveBackend) {
       final uri = Uri.parse('${ApiConstants.baseUrl}$path');
-      final timeoutDuration = const Duration(seconds: 30);
+      const timeoutDuration = Duration(seconds: 30);
       try {
         final http.Response response;
         if (method == 'POST') {
-          response = await http.post(
-            uri,
-            headers: mergedHeaders,
-            body: body,
-          ).timeout(timeoutDuration);
+          response = await http
+              .post(uri, headers: mergedHeaders, body: body)
+              .timeout(timeoutDuration);
         } else if (method == 'GET') {
-          response = await http.get(
-            uri,
-            headers: mergedHeaders,
-          ).timeout(timeoutDuration);
+          response = await http
+              .get(uri, headers: mergedHeaders)
+              .timeout(timeoutDuration);
         } else {
           throw UnsupportedError('Unsupported HTTP method: $method');
         }
@@ -77,8 +87,8 @@ class AuthController extends ChangeNotifier {
       }
     }
 
-    final ports = [8000];
-    
+    final ports = [8082, 8000];
+
     // Prioritize currently active port
     ports.remove(_activePort);
     ports.insert(0, _activePort);
@@ -93,16 +103,13 @@ class AuthController extends ChangeNotifier {
         final http.Response response;
 
         if (method == 'POST') {
-          response = await http.post(
-            uri,
-            headers: mergedHeaders,
-            body: body,
-          ).timeout(const Duration(seconds: 4));
+          response = await http
+              .post(uri, headers: mergedHeaders, body: body)
+              .timeout(const Duration(seconds: 4));
         } else if (method == 'GET') {
-          response = await http.get(
-            uri,
-            headers: mergedHeaders,
-          ).timeout(const Duration(seconds: 4));
+          response = await http
+              .get(uri, headers: mergedHeaders)
+              .timeout(const Duration(seconds: 4));
         } else {
           throw UnsupportedError('Unsupported HTTP method: $method');
         }
@@ -126,33 +133,122 @@ class AuthController extends ChangeNotifier {
     throw lastException ?? Exception('Connection failed to all host candidates');
   }
 
-  Future<void> tryAutoLogin() async {
-    if (kDebugMode) {
-      print('tryAutoLogin started');
+  // ---------------------------------------------------------------------------
+  // Session helpers
+  // ---------------------------------------------------------------------------
+
+  /// Applies a listener profile (`/auth/me` or the `user` field of a
+  /// login/register response) and persists the session.
+  Future<void> _applyProfile(Map<String, dynamic> profile) async {
+    _isAuthenticated = true;
+    _isGuest = false;
+    _isStaff = profile['is_staff'] as bool? ?? false;
+    final fullName = (profile['full_name'] as String?)?.trim();
+    final composed = '${profile['first_name'] ?? ''} ${profile['last_name'] ?? ''}'.trim();
+    _userName = (fullName != null && fullName.isNotEmpty)
+        ? fullName
+        : (composed.isNotEmpty ? composed : profile['username'] as String?);
+    _userEmail = profile['email'] as String?;
+
+    await _storage.setString('auth_username', _userName ?? '');
+    await _storage.setString('auth_email', _userEmail ?? '');
+    await _storage.setBool('auth_is_authenticated', true);
+    await _storage.setBool('auth_is_guest', false);
+    await _storage.setBool('auth_is_staff', _isStaff);
+  }
+
+  /// Stores the tokens and profile from a login or register response.
+  Future<(bool, String?)> _completeAuth(Map<String, dynamic> data) async {
+    final accessToken = data['access'] as String?;
+    final refreshToken = data['refresh'] as String?;
+    if (accessToken == null || refreshToken == null) {
+      return (false, 'Unexpected response from server. Please try again.');
     }
+
+    _setAccessToken(accessToken);
+    _refreshToken = refreshToken;
+    await _storage.setString('auth_token', accessToken);
+    await _storage.setString('auth_refresh_token', refreshToken);
+
+    var profile = data['user'];
+    if (profile is! Map<String, dynamic>) {
+      final meResponse = await _sendRequest('GET', '/auth/me', headers: ApiSession.headers());
+      if (meResponse.statusCode != 200) {
+        return (false, _parseErrorBody(meResponse));
+      }
+      profile = json.decode(meResponse.body) as Map<String, dynamic>;
+    }
+    await _applyProfile(profile);
+    _startHeartbeat();
+    return (true, null);
+  }
+
+  Future<bool> _fetchProfile() async {
+    final response = await _sendRequest('GET', '/auth/me', headers: ApiSession.headers());
+    if (response.statusCode != 200) return false;
+    await _applyProfile(json.decode(response.body) as Map<String, dynamic>);
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Presence heartbeat (drives "online" + last activity in the admin dashboard)
+  // ---------------------------------------------------------------------------
+
+  void _startHeartbeat() {
+    _heartbeatTimer?.cancel();
+    sendHeartbeat();
+    _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) => sendHeartbeat());
+  }
+
+  void _stopHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+  }
+
+  /// Tells the backend this listener is active. Safe to call any time; it
+  /// does nothing for guests and never throws.
+  Future<void> sendHeartbeat({String? activity}) async {
+    if (!_isAuthenticated || _token == null) return;
+    final body = json.encode({
+      'platform': ApiSession.platform,
+      if (activity != null) 'activity': activity,
+    });
+    try {
+      var response = await _sendRequest('POST', '/auth/heartbeat',
+          headers: ApiSession.headers(), body: body);
+      if (response.statusCode == 401 && await _refreshAccessToken()) {
+        response = await _sendRequest('POST', '/auth/heartbeat',
+            headers: ApiSession.headers(), body: body);
+      }
+      if (kDebugMode && response.statusCode != 200) {
+        print('Heartbeat failed with status ${response.statusCode}');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Heartbeat error: $e');
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public auth API
+  // ---------------------------------------------------------------------------
+
+  Future<void> tryAutoLogin() async {
     await _ensureStorage();
-    
+
     final wasGuest = _storage.getBool('auth_is_guest', defaultValue: false);
     if (wasGuest) {
-      if (kDebugMode) {
-        print('tryAutoLogin: user was guest, returning');
-      }
       _isGuest = true;
       _isAuthenticated = false;
       notifyListeners();
       return;
     }
 
-    String? savedToken = _storage.getString('auth_token');
+    final savedToken = _storage.getString('auth_token');
     final savedRefreshToken = _storage.getString('auth_refresh_token');
-    if (kDebugMode) {
-      print('tryAutoLogin: savedToken is $savedToken, savedRefreshToken is $savedRefreshToken');
-    }
-    
+
     if (savedToken == null && savedRefreshToken == null) {
-      if (kDebugMode) {
-        print('tryAutoLogin: no saved tokens, returning');
-      }
       return;
     }
 
@@ -160,94 +256,44 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      if (savedToken != null) {
-        final response = await _sendRequest(
-          'GET',
-          '/auth/me',
-          headers: {'Authorization': 'Bearer $savedToken'},
-        );
+      _setAccessToken(savedToken);
+      _refreshToken = savedRefreshToken;
 
-        if (response.statusCode == 200) {
-          final data = json.decode(response.body);
-          _token = savedToken;
-          _refreshToken = savedRefreshToken;
-          _isAuthenticated = true;
-          _isGuest = false;
-          _isStaff = data['is_staff'] as bool? ?? false;
-          _userName = data['full_name'] as String? ?? 
-              '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'.trim();
-          _userEmail = data['email'] as String?;
-          
-          await _storage.setString('auth_username', _userName ?? '');
-          await _storage.setString('auth_email', _userEmail ?? '');
-          await _storage.setBool('auth_is_authenticated', true);
-          await _storage.setBool('auth_is_staff', _isStaff);
-          if (kDebugMode) {
-            print('tryAutoLogin: auto-login succeeded with saved token for $_userName');
-          }
-          return;
-        } else {
-          if (kDebugMode) {
-            print('tryAutoLogin: profile retrieval failed (status ${response.statusCode}). Attempting token refresh...');
-          }
-        }
+      var authenticated = savedToken != null && await _fetchProfile();
+
+      // Access token missing or expired: try the refresh token.
+      if (!authenticated && savedRefreshToken != null && await _refreshAccessToken()) {
+        authenticated = await _fetchProfile();
       }
 
-      // Access token was null or expired/invalid. Try to refresh.
-      if (savedRefreshToken != null) {
-        final refreshSuccess = await _refreshAccessToken();
-        if (refreshSuccess) {
-          savedToken = _token;
-          if (savedToken != null) {
-            final response = await _sendRequest(
-              'GET',
-              '/auth/me',
-              headers: {'Authorization': 'Bearer $savedToken'},
-            );
-
-            if (response.statusCode == 200) {
-              final data = json.decode(response.body);
-              _isAuthenticated = true;
-              _isGuest = false;
-              _isStaff = data['is_staff'] as bool? ?? false;
-              _userName = data['full_name'] as String? ?? 
-                  '${data['first_name'] ?? ''} ${data['last_name'] ?? ''}'.trim();
-              _userEmail = data['email'] as String?;
-              
-              await _storage.setString('auth_username', _userName ?? '');
-              await _storage.setString('auth_email', _userEmail ?? '');
-              await _storage.setBool('auth_is_authenticated', true);
-              await _storage.setBool('auth_is_staff', _isStaff);
-              if (kDebugMode) {
-                print('tryAutoLogin: auto-login succeeded after token refresh for $_userName');
-              }
-              return;
-            }
-          }
+      if (authenticated) {
+        if (kDebugMode) {
+          print('tryAutoLogin: restored session for $_userName');
         }
+        _startHeartbeat();
+        return;
       }
 
       if (kDebugMode) {
-        print('tryAutoLogin: auto-login failed because tokens are invalid or expired');
+        print('tryAutoLogin: tokens are invalid or expired');
       }
       await _clearSession();
     } catch (e) {
       if (kDebugMode) {
         print('Auto-login network request failed: $e');
       }
-      
+
+      // Offline: keep the cached session so downloaded music stays usable.
       final wasAuthed = _storage.getBool('auth_is_authenticated', defaultValue: false);
       if (wasAuthed) {
-        _token = savedToken;
+        _setAccessToken(savedToken);
         _refreshToken = savedRefreshToken;
         _isAuthenticated = true;
         _isGuest = false;
         _isStaff = _storage.getBool('auth_is_staff', defaultValue: false);
         _userName = _storage.getString('auth_username') ?? 'User';
         _userEmail = _storage.getString('auth_email');
-        if (kDebugMode) {
-          print('tryAutoLogin: network failed but fell back to cached auth session for $_userName');
-        }
+        _startHeartbeat();
       } else {
         await _clearSession();
       }
@@ -258,16 +304,15 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<bool> _refreshAccessToken() async {
-    final savedRefreshToken = _storage.getString('auth_refresh_token');
+    await _ensureStorage();
+    final savedRefreshToken = _refreshToken ?? _storage.getString('auth_refresh_token');
     if (savedRefreshToken == null) return false;
 
     try {
       final response = await _sendRequest(
         'POST',
         '/auth/token/refresh',
-        body: json.encode({
-          'refresh': savedRefreshToken,
-        }),
+        body: json.encode({'refresh': savedRefreshToken}),
       );
 
       if (response.statusCode == 200) {
@@ -275,16 +320,12 @@ class AuthController extends ChangeNotifier {
         final accessToken = data['access'] as String;
         final newRefreshToken = data['refresh'] as String?;
 
-        _token = accessToken;
+        _setAccessToken(accessToken);
         await _storage.setString('auth_token', accessToken);
-        
+
         if (newRefreshToken != null) {
           _refreshToken = newRefreshToken;
           await _storage.setString('auth_refresh_token', newRefreshToken);
-        }
-        
-        if (kDebugMode) {
-          print('Token refreshed successfully');
         }
         return true;
       }
@@ -296,124 +337,100 @@ class AuthController extends ChangeNotifier {
     return false;
   }
 
+  /// Signs in with an email address or a username.
   Future<(bool, String?)> login(String usernameOrEmail, String password) async {
     _isLoading = true;
     notifyListeners();
     await _ensureStorage();
 
-    String loginIdentifier = usernameOrEmail.trim();
-    if (!loginIdentifier.contains('@')) {
-      loginIdentifier = loginIdentifier.replaceAll(' ', '_').replaceAll(RegExp(r'[^a-zA-Z0-9@\.\+\-_]'), '').toLowerCase();
-    }
+    final identifier = usernameOrEmail.trim().toLowerCase();
+    final isEmail = identifier.contains('@');
 
     try {
       final response = await _sendRequest(
         'POST',
         '/auth/login',
         body: json.encode({
-          'username': loginIdentifier,
+          isEmail ? 'email' : 'username': identifier,
           'password': password,
+          'platform': ApiSession.platform,
         }),
       );
 
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final accessToken = data['access'] as String;
-        final refreshToken = data['refresh'] as String;
-        
-        final meResponse = await _sendRequest(
-          'GET',
-          '/auth/me',
-          headers: {'Authorization': 'Bearer $accessToken'},
-        );
-
-        if (meResponse.statusCode == 200) {
-          final meData = json.decode(meResponse.body);
-          _token = accessToken;
-          _refreshToken = refreshToken;
-          _isAuthenticated = true;
-          _isGuest = false;
-          _isStaff = meData['is_staff'] as bool? ?? false;
-          _userName = meData['full_name'] as String? ??
-              '${meData['first_name'] ?? ''} ${meData['last_name'] ?? ''}'.trim();
-          _userEmail = meData['email'] as String?;
-          
-          await _storage.setString('auth_token', accessToken);
-          await _storage.setString('auth_refresh_token', refreshToken);
-          await _storage.setString('auth_username', _userName ?? '');
-          await _storage.setString('auth_email', _userEmail ?? '');
-          await _storage.setBool('auth_is_authenticated', true);
-          await _storage.setBool('auth_is_guest', false);
-          await _storage.setBool('auth_is_staff', _isStaff);
-
-          _isLoading = false;
-          notifyListeners();
-          return (true, null);
-        } else {
-          final errorMsg = _parseErrorBody(meResponse);
-          _isLoading = false;
-          notifyListeners();
-          return (false, errorMsg);
-        }
-      } else {
-        final errorMsg = _parseErrorBody(response);
-        _isLoading = false;
-        notifyListeners();
-        return (false, errorMsg);
+        return await _completeAuth(json.decode(response.body) as Map<String, dynamic>);
       }
+      return (false, _parseErrorBody(response));
     } catch (e) {
       if (kDebugMode) {
         print('Login execution error: $e');
       }
+      return (false, 'Network connection failed. Please make sure the server is reachable.');
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return (false, 'Network connection failed. Please make sure the server is reachable.');
     }
   }
 
-  Future<(bool, String?)> signup(String firstName, String lastName, String email, String password) async {
+  /// Creates a listener account. The backend requires a username, so one is
+  /// derived from the email address (retrying with a suffix if it is taken).
+  Future<(bool, String?)> signup(String firstName, String email, String password) async {
     _isLoading = true;
     notifyListeners();
     await _ensureStorage();
 
-    try {
-      final response = await _sendRequest(
-        'POST',
-        '/auth/register',
-        body: json.encode({
-          'first_name': firstName.trim(),
-          'last_name': lastName.trim(),
-          'email': email.trim(),
-          'password': password,
-        }),
-      );
+    final normalizedEmail = email.trim().toLowerCase();
 
-      if (response.statusCode == 201) {
-        _isLoading = false;
-        // Automatically login using email after successful registration
-        return await login(email.trim(), password);
-      } else {
-        final errorMsg = _parseErrorBody(response);
-        _isLoading = false;
-        notifyListeners();
-        return (false, errorMsg);
+    try {
+      var username = _usernameFromEmail(normalizedEmail);
+      for (var attempt = 0; attempt < 3; attempt++) {
+        final response = await _sendRequest(
+          'POST',
+          '/auth/register',
+          body: json.encode({
+            'username': username,
+            'email': normalizedEmail,
+            'password': password,
+            'first_name': firstName.trim(),
+            'platform': ApiSession.platform,
+          }),
+        );
+
+        if (response.statusCode == 201) {
+          return await _completeAuth(json.decode(response.body) as Map<String, dynamic>);
+        }
+
+        // Only the generated username clashed: try another one.
+        final body = _tryDecodeMap(response.body);
+        final usernameTaken = response.statusCode == 400 &&
+            body != null &&
+            body.containsKey('username') &&
+            !body.containsKey('email') &&
+            !body.containsKey('password');
+        if (!usernameTaken) {
+          return (false, _parseErrorBody(response));
+        }
+        username = _usernameFromEmail(normalizedEmail, withSuffix: true);
       }
+      return (false, 'Could not create a unique username. Please try again.');
     } catch (e) {
       if (kDebugMode) {
         print('Registration request failed: $e');
       }
+      return (false, 'Network connection failed. Please make sure the server is reachable.');
+    } finally {
       _isLoading = false;
       notifyListeners();
-      return (false, 'Network connection failed. Please make sure the server is reachable.');
     }
   }
 
   void continueAsGuest() async {
+    _stopHeartbeat();
     _isAuthenticated = false;
     _isGuest = true;
     _userName = null;
     _userEmail = null;
-    _token = null;
+    _setAccessToken(null);
     _refreshToken = null;
     await _ensureStorage();
     await _storage.setBool('auth_is_guest', true);
@@ -427,12 +444,20 @@ class AuthController extends ChangeNotifier {
 
   void logout() async {
     await _ensureStorage();
+    // Let the backend mark the listener as signed out (best effort).
+    if (_token != null) {
+      final headers = ApiSession.headers();
+      unawaited(
+        _sendRequest('POST', '/auth/logout', headers: headers).then((_) {}, onError: (_) {}),
+      );
+    }
     await _clearSession();
     notifyListeners();
   }
 
   Future<void> _clearSession() async {
-    _token = null;
+    _stopHeartbeat();
+    _setAccessToken(null);
     _refreshToken = null;
     _isAuthenticated = false;
     _isGuest = false;
@@ -452,10 +477,10 @@ class AuthController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    // Simulated action because DRF API does not expose a reset password route
+    // Simulated: the backend does not expose a password reset route yet.
     await Future.delayed(const Duration(milliseconds: 1500));
 
-    if (email.trim().isEmpty || !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email.trim())) {
+    if (email.trim().isEmpty || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
       _isLoading = false;
       notifyListeners();
       return (false, 'Please enter a valid email address.');
@@ -466,30 +491,58 @@ class AuthController extends ChangeNotifier {
     return (true, null);
   }
 
-  String _parseErrorBody(http.Response response) {
+  @override
+  void dispose() {
+    _stopHeartbeat();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Utilities
+  // ---------------------------------------------------------------------------
+
+  /// Builds a username matching the backend rule `^[a-z0-9_.]{3,30}$`.
+  static String _usernameFromEmail(String email, {bool withSuffix = false}) {
+    var base = email.split('@').first.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_.]'), '');
+    if (base.length < 3) base = 'nupe$base';
+    if (withSuffix) {
+      final suffix = (1000 + Random().nextInt(9000)).toString();
+      if (base.length > 25) base = base.substring(0, 25);
+      return '${base}_$suffix';
+    }
+    return base.length > 30 ? base.substring(0, 30) : base;
+  }
+
+  static Map<String, dynamic>? _tryDecodeMap(String body) {
     try {
-      final body = json.decode(response.body);
-      if (body is Map) {
-        if (body.containsKey('detail')) {
-          return body['detail'].toString();
-        }
-        
-        final errors = <String>[];
-        body.forEach((key, value) {
-          if (value is List) {
-            errors.add('${_capitalize(key)}: ${value.join(", ")}');
-          } else {
-            errors.add('${_capitalize(key)}: $value');
-          }
-        });
-        if (errors.isNotEmpty) {
-          return errors.join('\n');
-        }
-      }
-      return 'Error ${response.statusCode}: ${response.reasonPhrase}';
+      final decoded = json.decode(body);
+      return decoded is Map<String, dynamic> ? decoded : null;
     } catch (_) {
+      return null;
+    }
+  }
+
+  String _parseErrorBody(http.Response response) {
+    final body = _tryDecodeMap(response.body);
+    if (body == null) {
       return 'Request failed with status ${response.statusCode}';
     }
+    // Backend sends a human-readable message in `detail` (and `error`).
+    for (final key in ['detail', 'error']) {
+      final value = body[key];
+      if (value != null && value.toString().isNotEmpty) return value.toString();
+    }
+    final errors = <String>[];
+    body.forEach((key, value) {
+      if (value is List) {
+        errors.add('${_capitalize(key)}: ${value.join(", ")}');
+      } else {
+        errors.add('${_capitalize(key)}: $value');
+      }
+    });
+    return errors.isNotEmpty
+        ? errors.join('\n')
+        : 'Error ${response.statusCode}: ${response.reasonPhrase}';
   }
 
   String _capitalize(String s) {

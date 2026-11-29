@@ -484,15 +484,8 @@ class _HomeTabViewState extends State<_HomeTabView> {
     final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
     final innerContainerColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
 
-    // Extract unique genres
-    final uniqueGenres = ["All"];
-    for (final song in musicController.songs) {
-      if (song.genre != null && song.genre!.isNotEmpty) {
-        if (!uniqueGenres.contains(song.genre)) {
-          uniqueGenres.add(song.genre!);
-        }
-      }
-    }
+    // Genres from Nupe Studio that have songs, in Studio order
+    final uniqueGenres = ["All", ...musicController.genreNames];
 
     showModalBottomSheet(
       context: context,
@@ -1058,6 +1051,14 @@ class _HomeTabViewState extends State<_HomeTabView> {
               _buildMadeForYouList(playerController, musicController),
               const SizedBox(height: 28),
 
+              // Playlists curated in Nupe Studio (hidden when none are published)
+              if (musicController.featuredPlaylists.isNotEmpty) ...[
+                _buildSectionHeader(context, "Nupe Studio Playlists"),
+                const SizedBox(height: 14),
+                _buildStudioPlaylists(playerController, musicController),
+                const SizedBox(height: 28),
+              ],
+
               // Popular This Week Header
               _buildSectionHeader(
                 context,
@@ -1210,6 +1211,73 @@ class _HomeTabViewState extends State<_HomeTabView> {
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.2,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // Published playlists from Nupe Studio — tap to play the whole playlist
+  Widget _buildStudioPlaylists(PlayerController player, MusicController music) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final playlists = music.featuredPlaylists;
+
+    return SizedBox(
+      height: 178,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: playlists.length,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        itemBuilder: (context, index) {
+          final playlist = playlists[index];
+          final songs = music.songsForPlaylist(playlist);
+          final art = playlist.artworkPath;
+          return Semantics(
+            button: true,
+            label: 'Play ${playlist.name}, ${songs.length} songs',
+            child: GestureDetector(
+              onTap: songs.isEmpty ? null : () => player.playSong(songs.first, songs),
+              child: Container(
+                width: 130,
+                margin: const EdgeInsets.only(right: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 130,
+                        height: 124,
+                        color: coverBgColor,
+                        child: art != null && art.isNotEmpty
+                            ? (art.startsWith('http')
+                                ? Image.network(art, fit: BoxFit.cover,
+                                    errorBuilder: (ctx, err, _) => const Icon(Icons.queue_music_rounded, size: 40, color: Colors.white24))
+                                : Image.asset(art, fit: BoxFit.cover,
+                                    errorBuilder: (ctx, err, _) => const Icon(Icons.queue_music_rounded, size: 40, color: Colors.white24)))
+                            : const Icon(Icons.queue_music_rounded, size: 40, color: Colors.white24),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      playlist.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '${songs.length} ${songs.length == 1 ? 'song' : 'songs'}',
+                      maxLines: 1,
+                      style: TextStyle(color: subtitleColor, fontSize: 12),
                     ),
                   ],
                 ),

@@ -15,7 +15,6 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -30,7 +29,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     _firstNameController.dispose();
-    _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -55,7 +53,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
     } else {
       final result = await authController.signup(
         _firstNameController.text,
-        _lastNameController.text,
         _emailController.text,
         _passwordController.text,
       );
@@ -341,23 +338,6 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
                                   child: Column(
                                     children: [
                                       if (!_isLogin) ...[
-                                        // Surname row
-                                        _buildTextField(
-                                          controller: _lastNameController,
-                                          label: "Surname",
-                                          hint: "Enter your surname",
-                                          icon: Icons.badge_outlined,
-                                          isDark: isDark,
-                                          textColor: textColor,
-                                          subtitleColor: subtitleColor,
-                                          validator: (val) {
-                                            if (val == null || val.trim().isEmpty) {
-                                              return "Please enter your surname";
-                                            }
-                                            return null;
-                                          },
-                                        ),
-                                        const SizedBox(height: 16),
                                         // First Name row
                                         _buildTextField(
                                           controller: _firstNameController,
