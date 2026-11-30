@@ -331,7 +331,9 @@ class MusicController extends ChangeNotifier {
         duration: (s['duration_ms'] as num?)?.toInt() ?? 180000,
         artworkPath: _normalizeUrl(s['artwork_url'] as String? ?? s['artwork'] as String?, host, port),
         isFavorite: _favoriteIds.contains(s['id'].toString()),
-        lyrics: s['lyrics'] as String?,
+        lyrics: _offlineLyricsOr(s['id'].toString(), 'lyrics', s['lyrics'] as String?),
+        lyricsTranslation: _offlineLyricsOr(
+            s['id'].toString(), 'translation', s['lyrics_translation'] as String?),
         streamCount: (s['stream_count'] as num?)?.toInt() ?? 0,
         downloadCount: (s['download_count'] as num?)?.toInt() ?? 0,
         genre: _genreName(s['genre']),
@@ -435,11 +437,54 @@ class MusicController extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Offline lyrics: downloaded songs keep a copy of their lyrics (and English
+  // translation) so they still show when the catalog can't be loaded.
+  // ---------------------------------------------------------------------------
+  static const _offlineLyricsKey = 'music_downloaded_lyrics';
+  Map<String, dynamic>? _offlineLyricsCache;
+
+  Map<String, dynamic> get _offlineLyrics {
+    if (_offlineLyricsCache != null) return _offlineLyricsCache!;
+    try {
+      final raw = _storage.getString(_offlineLyricsKey);
+      _offlineLyricsCache = raw == null ? {} : Map<String, dynamic>.from(jsonDecode(raw));
+    } catch (_) {
+      _offlineLyricsCache = {};
+    }
+    return _offlineLyricsCache!;
+  }
+
+  /// Server value when present, otherwise the saved offline copy.
+  String? _offlineLyricsOr(String songId, String field, String? fromServer) {
+    if (fromServer != null && fromServer.trim().isNotEmpty) return fromServer;
+    try {
+      final saved = _offlineLyrics[songId];
+      if (saved is Map && saved[field] is String) return saved[field] as String;
+    } catch (_) {}
+    return fromServer;
+  }
+
+  Future<void> _saveOfflineLyrics(String songId) async {
+    final song = _songs.where((s) => s.id == songId).firstOrNull;
+    if (song == null) return;
+    if ((song.lyrics ?? '').trim().isEmpty && !song.hasTranslation) return;
+    _offlineLyrics[songId] = {'lyrics': song.lyrics, 'translation': song.lyricsTranslation};
+    await _storage.setString(_offlineLyricsKey, jsonEncode(_offlineLyrics));
+  }
+
+  Future<void> _removeOfflineLyrics(String songId) async {
+    if (_offlineLyrics.remove(songId) != null) {
+      await _storage.setString(_offlineLyricsKey, jsonEncode(_offlineLyrics));
+    }
+  }
+
   Future<void> downloadSong(String songId) async {
     await _ensureStorage();
     if (!_downloadedSongIds.contains(songId)) {
       _downloadedSongIds.add(songId);
       await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
+      await _saveOfflineLyrics(songId);
       notifyListeners();
       // Report to the backend so download analytics stay accurate.
       unawaited(logDownload(songId));
@@ -457,6 +502,7 @@ class MusicController extends ChangeNotifier {
     if (_downloadedSongIds.contains(songId)) {
       _downloadedSongIds.remove(songId);
       await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
+      await _removeOfflineLyrics(songId);
       notifyListeners();
     }
   }
@@ -465,6 +511,8 @@ class MusicController extends ChangeNotifier {
     await _ensureStorage();
     _downloadedSongIds.clear();
     await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
+    _offlineLyricsCache = {};
+    await _storage.remove(_offlineLyricsKey);
     notifyListeners();
   }
 }

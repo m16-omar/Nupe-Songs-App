@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../../../controllers/player_controller.dart';
 import '../../../controllers/music_controller.dart';
 import '../../../models/artist_model.dart';
+import '../../../controllers/settings_controller.dart';
+import '../../widgets/lyrics_view.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
@@ -18,8 +20,6 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   bool _showLyrics = false;
-  final ScrollController _lyricScrollController = ScrollController();
-  int _lastActiveIndex = -1;
 
   String _formatDuration(Duration duration) {
     final minutes = duration.inMinutes;
@@ -28,15 +28,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   @override
-  void dispose() {
-    _lyricScrollController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final playerController = context.watch<PlayerController>();
     final musicController = context.watch<MusicController>();
+    final settings = context.watch<SettingsController>();
 
     final song = playerController.currentSong;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -102,35 +97,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       orElse: () => ArtistModel(id: '', name: song.artist, songIds: [], albumIds: []),
     );
 
-    // Synced Lyrics Calculation
-    final lyricLines = song.parsedLyrics;
-    int activeIndex = -1;
-    for (int i = 0; i < lyricLines.length; i++) {
-      if (position >= lyricLines[i].time) {
-        activeIndex = i;
-      } else {
-        break;
-      }
-    }
-
-    // Trigger auto-scrolling when active index updates
-    if (activeIndex != _lastActiveIndex && _showLyrics) {
-      _lastActiveIndex = activeIndex;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_lyricScrollController.hasClients && activeIndex >= 0) {
-          const double itemHeight = 64.0; // height of each container
-          final double viewportHeight = _lyricScrollController.position.viewportDimension;
-          final double targetOffset = (activeIndex * itemHeight) - (viewportHeight / 2) + (itemHeight / 2);
-          final double maxScroll = _lyricScrollController.position.maxScrollExtent;
-          
-          _lyricScrollController.animateTo(
-            targetOffset.clamp(0.0, maxScroll),
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      });
-    }
+    final lyricsLanguage = song.hasTranslation ? settings.lyricsLanguage : 'nupe';
 
     return Scaffold(
       backgroundColor: backgroundColor, // Matching adaptive background
@@ -272,12 +239,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             tooltip: _showLyrics ? "Show Artwork" : "Show Lyrics",
             onPressed: () {
-              setState(() {
-                _showLyrics = !_showLyrics;
-                if (_showLyrics) {
-                  _lastActiveIndex = -1; // Reset to force scroll on open
-                }
-              });
+              setState(() => _showLyrics = !_showLyrics);
             },
           ),
           IconButton(
@@ -358,7 +320,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(32),
-                              child: ShaderMask(
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: ShaderMask(
                                 shaderCallback: (rect) {
                                   return const LinearGradient(
                                     begin: Alignment.topCenter,
@@ -373,43 +338,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                   ).createShader(rect);
                                 },
                                 blendMode: BlendMode.dstIn,
-                                child: lyricLines.isEmpty
-                                    ? Center(
-                                        child: Text(
-                                          "Lyrics not available for this song.",
-                                          style: TextStyle(color: subtitleColor, fontSize: 16),
+                                child: LyricsView(
+                                  song: song,
+                                  position: position,
+                                  onSeek: playerController.seek,
+                                  isDark: isDark,
+                                  textScale: settings.lyricsTextScale / 100,
+                                  language: lyricsLanguage,
+                                ),
+                                    ),
+                                  ),
+                                  // Lyrics settings + full-screen buttons
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Row(
+                                      children: [
+                                        _LyricsCardButton(
+                                          icon: Icons.text_fields_rounded,
+                                          tooltip: 'Lyrics settings',
+                                          isDark: isDark,
+                                          onTap: () => showLyricsSettingsSheet(context, song),
                                         ),
-                                      )
-                                    : ListView.builder(
-                                        controller: _lyricScrollController,
-                                        physics: const BouncingScrollPhysics(),
-                                        padding: const EdgeInsets.symmetric(vertical: 140),
-                                        itemCount: lyricLines.length,
-                                        itemBuilder: (context, index) {
-                                          final line = lyricLines[index];
-                                          final isActive = index == activeIndex;
-                                          return Container(
-                                            height: 64.0,
-                                            alignment: Alignment.center,
-                                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                                            child: Text(
-                                              line.text,
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: isActive
-                                                    ? (isDark ? Colors.white : PlayerScreen.nupeBlue)
-                                                    : (isDark
-                                                        ? Colors.white.withValues(alpha: 0.3)
-                                                        : const Color(0xFF0C1026).withValues(alpha: 0.35)),
-                                                fontSize: isActive ? 20 : 16,
-                                                fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ),
+                                        const SizedBox(width: 6),
+                                        _LyricsCardButton(
+                                          icon: Icons.open_in_full_rounded,
+                                          tooltip: 'Full-screen lyrics',
+                                          isDark: isDark,
+                                          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                                            fullscreenDialog: true,
+                                            builder: (_) => const LyricsScreen(),
+                                          )),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           )
@@ -422,7 +386,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               borderRadius: BorderRadius.circular(32),
                               child: Container(
                                 color: coverBgColor,
-                                child: song.artworkPath != null
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    song.artworkPath != null
                                     ? (song.artworkPath!.startsWith('http')
                                         ? Image.network(
                                             song.artworkPath!,
@@ -447,6 +414,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                         size: 140,
                                         color: coverIconColor,
                                       ),
+                                    // Current lyric line over the artwork (tap to open lyrics)
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: LyricsTicker(
+                                        song: song,
+                                        position: position,
+                                        language: lyricsLanguage,
+                                        onTap: () => setState(() => _showLyrics = true),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -640,6 +621,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Small round button used on the lyrics card.
+class _LyricsCardButton extends StatelessWidget {
+  const _LyricsCardButton({required this.icon, required this.tooltip, required this.isDark, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(icon, size: 18, color: isDark ? Colors.white70 : const Color(0xFF33374B)),
+          ),
+        ),
       ),
     );
   }

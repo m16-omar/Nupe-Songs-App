@@ -1,8 +1,60 @@
+/// One line of lyrics. [time] is when it starts (Duration.zero for
+/// plain-text lyrics) and [translation] is the matching English line, if any.
 class LyricLine {
   final Duration time;
   final String text;
+  final String? translation;
 
-  LyricLine({required this.time, required this.text});
+  LyricLine({required this.time, required this.text, this.translation});
+}
+
+/// Parses lyrics in LRC format (`[mm:ss.xx] text`, several stamps per line
+/// allowed, `[ar:...]`-style tags ignored) or plain text.
+class LyricsParser {
+  LyricsParser._();
+
+  static final RegExp _stamp = RegExp(r'^\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
+  static final RegExp _meta =
+      RegExp(r'^\[(ar|ti|al|au|by|length|offset|re|ve|lang|#):[^\]]*\]$', caseSensitive: false);
+
+  /// Returns (synced, lines). Synced lines are sorted by time.
+  static ({bool synced, List<({Duration? time, String text})> lines}) parse(String? raw) {
+    final lines = <({Duration? time, String text})>[];
+    if (raw == null || raw.trim().isEmpty) return (synced: false, lines: lines);
+    var anySynced = false;
+    for (final rawLine in raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n')) {
+      var line = rawLine.trim();
+      if (line.isEmpty || _meta.hasMatch(line)) continue;
+      final stamps = <Duration>[];
+      RegExpMatch? m;
+      while ((m = _stamp.firstMatch(line)) != null) {
+        final frac = m!.group(3);
+        final ms = frac == null ? 0 : (double.parse('0.$frac') * 1000).round();
+        stamps.add(Duration(
+          minutes: int.parse(m.group(1)!),
+          seconds: int.parse(m.group(2)!),
+          milliseconds: ms,
+        ));
+        line = line.substring(m.group(0)!.length);
+      }
+      final text = line.trim();
+      if (stamps.isEmpty) {
+        lines.add((time: null, text: text));
+      } else {
+        anySynced = true;
+        for (final t in stamps) {
+          lines.add((time: t, text: text));
+        }
+      }
+    }
+    if (anySynced) {
+      // Unstamped lines in a synced file show at the start.
+      final synced = lines.map((l) => (time: l.time ?? Duration.zero, text: l.text)).toList()
+        ..sort((a, b) => a.time.compareTo(b.time));
+      return (synced: true, lines: synced);
+    }
+    return (synced: false, lines: lines.where((l) => l.text.isNotEmpty).toList());
+  }
 }
 
 class SongModel {
@@ -15,6 +67,8 @@ class SongModel {
   final String? artworkPath;
   final bool isFavorite;
   final String? lyrics;
+  /// English translation of [lyrics] (LRC or plain text), if the studio added one.
+  final String? lyricsTranslation;
   final int streamCount;
   final int downloadCount;
   final String? genre;
@@ -29,6 +83,7 @@ class SongModel {
     String? artworkPath,
     this.isFavorite = false,
     this.lyrics,
+    this.lyricsTranslation,
     this.streamCount = 0,
     this.downloadCount = 0,
     this.genre,
@@ -39,32 +94,48 @@ class SongModel {
             ? 'assets/images/app_logo.jpeg'
             : artworkPath;
 
-  // Parse LRC formatted string [mm:ss.SS] text into structured LyricLines
+  /// True when the lyrics have timestamps (karaoke-style highlighting).
+  bool get hasSyncedLyrics => LyricsParser.parse(lyrics).synced;
+
+  bool get hasTranslation => (lyricsTranslation ?? '').trim().isNotEmpty;
+
+  /// Lyrics as structured lines, each with its English translation when
+  /// available (matched by timestamp, or by position for plain text).
   List<LyricLine> get parsedLyrics {
-    if (lyrics == null || lyrics!.isEmpty) return [];
-    final lines = lyrics!.split('\n');
-    final List<LyricLine> list = [];
-    final regex = RegExp(r'^\[(\d+):(\d+)\.(\d+)\](.*)$');
-    for (final line in lines) {
-      final match = regex.firstMatch(line.trim());
-      if (match != null) {
-        final minutes = int.parse(match.group(1)!);
-        final seconds = int.parse(match.group(2)!);
-        final centiseconds = int.parse(match.group(3)!);
-        final text = match.group(4)!.trim();
-        final time = Duration(
-          minutes: minutes,
-          seconds: seconds,
-          milliseconds: centiseconds * 10,
-        );
-        list.add(LyricLine(time: time, text: text));
-      } else {
-        if (line.trim().isNotEmpty) {
-          list.add(LyricLine(time: Duration.zero, text: line.trim()));
+    final main = LyricsParser.parse(lyrics);
+    if (main.lines.isEmpty) return [];
+    final tr = LyricsParser.parse(lyricsTranslation);
+    String? translationFor(int index, Duration? time) {
+      if (tr.lines.isEmpty) return null;
+      if (main.synced && tr.synced && time != null) {
+        // Closest translation line within half a second of this line.
+        ({Duration? time, String text})? best;
+        var bestGap = const Duration(milliseconds: 501);
+        for (final l in tr.lines) {
+          final gap = (l.time! - time).abs();
+          if (gap < bestGap) {
+            bestGap = gap;
+            best = l;
+          }
         }
+        // Both are timed: match by time only (no translation for this moment).
+        return (best == null || best.text.isEmpty) ? null : best.text;
       }
+      if (index < tr.lines.length) {
+        final t = tr.lines[index].text;
+        return t.isEmpty ? null : t;
+      }
+      return null;
     }
-    return list;
+
+    return [
+      for (var i = 0; i < main.lines.length; i++)
+        LyricLine(
+          time: main.lines[i].time ?? Duration.zero,
+          text: main.lines[i].text,
+          translation: translationFor(i, main.lines[i].time),
+        ),
+    ];
   }
 
   factory SongModel.fromJson(Map<String, dynamic> json) {
@@ -86,6 +157,7 @@ class SongModel {
       artworkPath: json['artworkPath'] as String?,
       isFavorite: json['isFavorite'] as bool? ?? false,
       lyrics: json['lyrics'] as String?,
+      lyricsTranslation: json['lyricsTranslation'] as String? ?? json['lyrics_translation'] as String?,
       streamCount: json['streamCount'] as int? ?? json['stream_count'] as int? ?? 0,
       downloadCount: json['downloadCount'] as int? ?? json['download_count'] as int? ?? 0,
       genre: genreName,
@@ -103,6 +175,7 @@ class SongModel {
       'artworkPath': artworkPath,
       'isFavorite': isFavorite,
       'lyrics': lyrics,
+      'lyricsTranslation': lyricsTranslation,
       'streamCount': streamCount,
       'downloadCount': downloadCount,
       'genre': genre,
@@ -119,6 +192,7 @@ class SongModel {
     String? artworkPath,
     bool? isFavorite,
     String? lyrics,
+    String? lyricsTranslation,
     int? streamCount,
     int? downloadCount,
     String? genre,
@@ -133,6 +207,7 @@ class SongModel {
       artworkPath: artworkPath ?? this.artworkPath,
       isFavorite: isFavorite ?? this.isFavorite,
       lyrics: lyrics ?? this.lyrics,
+      lyricsTranslation: lyricsTranslation ?? this.lyricsTranslation,
       streamCount: streamCount ?? this.streamCount,
       downloadCount: downloadCount ?? this.downloadCount,
       genre: genre ?? this.genre,

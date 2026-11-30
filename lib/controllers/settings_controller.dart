@@ -8,6 +8,9 @@ class SettingsController extends ChangeNotifier {
   bool _useEqualizer = false;
   String _equalizerPreset = 'Normal';
   int _crossfadeSeconds = 0;
+  // Lyrics display: text size (percent) and which language(s) to show.
+  int _lyricsTextScale = 100; // 80 – 160
+  String _lyricsLanguage = 'both'; // nupe | en | both
   String _audioQuality = 'High'; // Low, Medium, High
   Duration? _sleepTimerDuration;
   bool _isSleepTimerActive = false;
@@ -27,6 +30,8 @@ class SettingsController extends ChangeNotifier {
   bool get useEqualizer => _useEqualizer;
   String get equalizerPreset => _equalizerPreset;
   int get crossfadeSeconds => _crossfadeSeconds;
+  int get lyricsTextScale => _lyricsTextScale;
+  String get lyricsLanguage => _lyricsLanguage;
   String get audioQuality => _audioQuality;
   Duration? get sleepTimerDuration => _sleepTimerDuration;
   bool get isSleepTimerActive => _isSleepTimerActive;
@@ -62,6 +67,9 @@ class SettingsController extends ChangeNotifier {
     _useEqualizer = _storage.getBool('settings_use_equalizer', defaultValue: false);
     _equalizerPreset = _storage.getString('settings_equalizer_preset') ?? 'Normal';
     _crossfadeSeconds = _storage.getInt('settings_crossfade_seconds', defaultValue: 0);
+    _lyricsTextScale = _storage.getInt('settings_lyrics_text_scale', defaultValue: 100).clamp(80, 160);
+    final lang = _storage.getString('settings_lyrics_language');
+    _lyricsLanguage = const {'nupe', 'en', 'both'}.contains(lang) ? lang! : 'both';
     _audioQuality = _storage.getString('settings_audio_quality') ?? 'High';
     _downloadQuality = _storage.getString('settings_download_quality') ?? 'High';
     _downloadOverWifi = _storage.getBool('settings_download_over_wifi', defaultValue: true);
@@ -170,6 +178,21 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
     await _ensureStorage();
     await _storage.setInt('settings_crossfade_seconds', seconds);
+  }
+
+  void setLyricsTextScale(int percent) async {
+    _lyricsTextScale = percent.clamp(80, 160);
+    notifyListeners();
+    await _ensureStorage();
+    await _storage.setInt('settings_lyrics_text_scale', _lyricsTextScale);
+  }
+
+  void setLyricsLanguage(String language) async {
+    if (!const {'nupe', 'en', 'both'}.contains(language)) return;
+    _lyricsLanguage = language;
+    notifyListeners();
+    await _ensureStorage();
+    await _storage.setString('settings_lyrics_language', language);
   }
 
   void startSleepTimer(Duration duration) {
