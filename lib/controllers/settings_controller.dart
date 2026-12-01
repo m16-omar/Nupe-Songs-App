@@ -19,8 +19,6 @@ class SettingsController extends ChangeNotifier {
 
   String _downloadQuality = 'High';
   bool _downloadOverWifi = true;
-  String _downloadLocation = 'Internal Storage/Music';
-  int _downloadedBytes = 1288490188;
   bool _hasUnreadNotifications = true;
 
   final StorageService _storage = StorageService();
@@ -40,8 +38,6 @@ class SettingsController extends ChangeNotifier {
 
   String get downloadQuality => _downloadQuality;
   bool get downloadOverWifi => _downloadOverWifi;
-  String get downloadLocation => _downloadLocation;
-  int get downloadedBytes => _downloadedBytes;
   bool get hasUnreadNotifications => _hasUnreadNotifications;
 
   Future<void> _ensureStorage() async {
@@ -73,8 +69,6 @@ class SettingsController extends ChangeNotifier {
     _audioQuality = _storage.getString('settings_audio_quality') ?? 'High';
     _downloadQuality = _storage.getString('settings_download_quality') ?? 'High';
     _downloadOverWifi = _storage.getBool('settings_download_over_wifi', defaultValue: true);
-    _downloadLocation = _storage.getString('settings_download_location') ?? 'Internal Storage/Music';
-    _downloadedBytes = _storage.getInt('settings_downloaded_bytes', defaultValue: 1288490188);
     _hasUnreadNotifications = _storage.getBool('settings_has_unread_notifications', defaultValue: true);
     notifyListeners();
   }
@@ -129,34 +123,6 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
     await _ensureStorage();
     await _storage.setBool('settings_download_over_wifi', value);
-  }
-
-  void setDownloadLocation(String location) async {
-    _downloadLocation = location;
-    notifyListeners();
-    await _ensureStorage();
-    await _storage.setString('settings_download_location', location);
-  }
-
-  void clearDownloads() async {
-    _downloadedBytes = 0;
-    notifyListeners();
-    await _ensureStorage();
-    await _storage.setInt('settings_downloaded_bytes', 0);
-  }
-
-  void addDownloadedBytes(int bytes) async {
-    _downloadedBytes += bytes;
-    notifyListeners();
-    await _ensureStorage();
-    await _storage.setInt('settings_downloaded_bytes', _downloadedBytes);
-  }
-
-  void removeDownloadedBytes(int bytes) async {
-    _downloadedBytes = (_downloadedBytes - bytes).clamp(0, 1288490188 * 10);
-    notifyListeners();
-    await _ensureStorage();
-    await _storage.setInt('settings_downloaded_bytes', _downloadedBytes);
   }
 
   void markNotificationsRead() async {

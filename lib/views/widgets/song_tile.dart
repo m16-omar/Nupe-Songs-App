@@ -4,7 +4,6 @@ import '../../models/song_model.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/music_controller.dart';
 import '../../controllers/playlist_controller.dart';
-import '../../controllers/settings_controller.dart';
 
 class SongTile extends StatelessWidget {
   final SongModel song;
@@ -169,7 +168,6 @@ class SongTile extends StatelessWidget {
 
     final musicController = context.read<MusicController>();
     final playlistController = context.read<PlaylistController>();
-    final settingsController = context.read<SettingsController>();
     final isSignedIn = context.read<AuthController>().isAuthenticated;
 
     final bool isFav = musicController.songs.firstWhere((s) => s.id == song.id, orElse: () => song).isFavorite;
@@ -256,7 +254,6 @@ class SongTile extends StatelessWidget {
                     title: Text("Delete from Downloads", style: TextStyle(color: textColor)),
                     onTap: () {
                       musicController.deleteDownloadedSong(song.id);
-                      settingsController.removeDownloadedBytes(257698037);
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -265,8 +262,11 @@ class SongTile extends StatelessWidget {
                         ),
                       );
                     },
-                  )
-                else
+                  ),
+
+                // Also offered for songs listed as downloads before the app
+                // saved the audio itself.
+                if (musicController.localPathFor(song) == null)
                   ListTile(
                     leading: const Icon(Icons.download_rounded, color: nupeBlue),
                     title: Text("Download", style: TextStyle(color: textColor)),
@@ -285,13 +285,17 @@ class SongTile extends StatelessWidget {
                           duration: const Duration(seconds: 1),
                         ),
                       );
-                      await Future.delayed(const Duration(seconds: 1));
-                      musicController.downloadSong(song.id);
-                      settingsController.addDownloadedBytes(257698037);
+                      if (musicController.isDownloading(song.id)) return;
+                      final ok = await musicController.downloadSong(song.id);
                       messenger.showSnackBar(
                         SnackBar(
-                          backgroundColor: nupeGreen,
-                          content: Text("'${song.title}' downloaded successfully", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          backgroundColor: ok ? nupeGreen : nupeRed,
+                          content: Text(
+                            ok
+                                ? "'${song.title}' is saved in your Nupe Songs downloads"
+                                : "Couldn't download '${song.title}'. Please try again.",
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
