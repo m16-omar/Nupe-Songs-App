@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/song_model.dart';
 import '../services/audio_service.dart';
+import '../services/guest_play_limiter.dart';
 import 'music_controller.dart';
 import 'settings_controller.dart';
 
@@ -8,7 +9,8 @@ enum PlayerState { playing, paused, stopped }
 enum RepeatMode { off, one, all }
 
 class PlayerController extends ChangeNotifier {
-  final AudioService _audioService = AudioService();
+  final AudioService _audioService;
+  final GuestPlayLimiter? _guestLimiter;
   final MusicController? _musicController;
   final SettingsController? _settingsController;
   SongModel? _currentSong;
@@ -22,8 +24,20 @@ class PlayerController extends ChangeNotifier {
   bool _isShuffle = false;
   RepeatMode _repeatMode = RepeatMode.off;
 
-  PlayerController({MusicController? musicController, SettingsController? settingsController})
-      : _musicController = musicController,
+  /// Called when a guest tries to play more songs than allowed.
+  VoidCallback? onGuestLimitReached;
+
+  /// The song already counted for a guest: pausing and resuming it is free.
+  String? _admittedSongId;
+
+  PlayerController({
+    MusicController? musicController,
+    SettingsController? settingsController,
+    GuestPlayLimiter? guestLimiter,
+    AudioService? audioService,
+  })  : _audioService = audioService ?? AudioService(),
+        _guestLimiter = guestLimiter,
+        _musicController = musicController,
         _settingsController = settingsController {
     _initAudio();
     _settingsController?.addListener(_applySettings);
@@ -33,6 +47,7 @@ class PlayerController extends ChangeNotifier {
     _audioService.init(
       onSkipToNext: next,
       onSkipToPrevious: previous,
+      canResume: _canResume,
     );
 
     // Listen to current play position updates
@@ -49,8 +64,24 @@ class PlayerController extends ChangeNotifier {
 
     // Listen to playback complete event to auto-advance queue
     _audioService.onPlayerComplete.listen((_) {
-      next();
+      _admittedSongId = null; // a replay is a new play
+      next(auto: true);
     });
+  }
+
+  /// Counts a new play of [song]; false when a guest has no plays left.
+  bool _admit(SongModel song) {
+    if (_guestLimiter?.tryPlay() ?? true) {
+      _admittedSongId = song.id;
+      return true;
+    }
+    onGuestLimitReached?.call();
+    return false;
+  }
+
+  bool _canResume() {
+    final song = _currentSong;
+    return song == null || _admittedSongId == song.id || _admit(song);
   }
 
   SongModel? get currentSong => _currentSong;
@@ -114,6 +145,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void playSong(SongModel song, List<SongModel> newQueue) {
+    if (!_admit(song)) return;
     _currentSong = song;
     _queue = newQueue;
     _currentIndex = _queue.indexWhere((s) => s.id == song.id);
@@ -142,6 +174,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   void stop() {
+    _admittedSongId = null;
     _state = PlayerState.stopped;
     _position = Duration.zero;
     notifyListeners();
@@ -154,10 +187,14 @@ class PlayerController extends ChangeNotifier {
     _audioService.seek(position);
   }
 
-  void next() {
+  void next({bool auto = false}) {
     if (_queue.isEmpty) return;
     if (_repeatMode == RepeatMode.one) {
       if (_currentSong != null) {
+        if (!_admit(_currentSong!)) {
+          if (auto) stop();
+          return;
+        }
         seek(Duration.zero);
         _playCurrentSong();
       }
@@ -174,6 +211,10 @@ class PlayerController extends ChangeNotifier {
       }
     }
     
+    if (!_admit(_queue[nextIndex])) {
+      if (auto) stop(); // a skipped-from song keeps playing
+      return;
+    }
     _currentIndex = nextIndex;
     _currentSong = _queue[_currentIndex];
     _duration = Duration(milliseconds: _currentSong!.duration);
@@ -197,6 +238,7 @@ class PlayerController extends ChangeNotifier {
       }
     }
 
+    if (!_admit(_queue[prevIndex])) return;
     _currentIndex = prevIndex;
     _currentSong = _queue[_currentIndex];
     _duration = Duration(milliseconds: _currentSong!.duration);
