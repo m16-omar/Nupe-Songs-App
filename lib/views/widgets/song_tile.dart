@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/song_model.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/music_controller.dart';
 import '../../controllers/playlist_controller.dart';
 import '../../controllers/settings_controller.dart';
@@ -169,6 +170,7 @@ class SongTile extends StatelessWidget {
     final musicController = context.read<MusicController>();
     final playlistController = context.read<PlaylistController>();
     final settingsController = context.read<SettingsController>();
+    final isSignedIn = context.read<AuthController>().isAuthenticated;
 
     final bool isFav = musicController.songs.firstWhere((s) => s.id == song.id, orElse: () => song).isFavorite;
     final bool isDownloaded = musicController.downloadedSongIds.contains(song.id);
@@ -271,6 +273,12 @@ class SongTile extends StatelessWidget {
                     onTap: () async {
                       Navigator.pop(context);
                       final messenger = ScaffoldMessenger.of(context);
+                      if (!isSignedIn) {
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text("Sign in to download songs")),
+                        );
+                        return;
+                      }
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text("Downloading '${song.title}'..."),

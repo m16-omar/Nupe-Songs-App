@@ -8,6 +8,9 @@ class MyAudioHandler extends auds.BaseAudioHandler with auds.QueueHandler {
   VoidCallback? onSkipToNext;
   VoidCallback? onSkipToPrevious;
 
+  /// Asked before playback resumes (also from the lock screen / headset).
+  bool Function()? canResume;
+
   MyAudioHandler() {
     _initStreams();
     playbackState.add(auds.PlaybackState(
@@ -108,7 +111,7 @@ class MyAudioHandler extends auds.BaseAudioHandler with auds.QueueHandler {
 
   @override
   Future<void> play() async {
-    await _player.resume();
+    if (canResume?.call() ?? true) await _player.resume();
   }
 
   @override
@@ -152,7 +155,8 @@ class AudioService {
   double get volume => handler.player.volume;
   bool get isPlaying => handler.player.state == PlayerState.playing;
 
-  Future<void> init({VoidCallback? onSkipToNext, VoidCallback? onSkipToPrevious}) async {
+  Future<void> init({VoidCallback? onSkipToNext, VoidCallback? onSkipToPrevious, bool Function()? canResume}) async {
+    handler.canResume = canResume;
     handler.onSkipToNext = onSkipToNext;
     handler.onSkipToPrevious = onSkipToPrevious;
     if (kDebugMode) {
