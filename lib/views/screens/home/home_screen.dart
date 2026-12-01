@@ -12,6 +12,7 @@ import '../../../models/playlist_model.dart';
 import '../../../models/song_model.dart';
 import '../auth/auth_screen.dart';
 import '../admin/admin_downloads_screen.dart';
+import '../../widgets/song_request_dialog.dart';
 import '../../widgets/song_tile.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/album_card.dart';
@@ -1944,6 +1945,16 @@ class _SearchTabViewState extends State<_SearchTabView> {
                     color: subtitleColor,
                     fontSize: 14,
                   ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: HomeScreen.nupeGreen,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => showSongRequestDialog(context, title: _searchQuery),
+                  icon: const Icon(Icons.library_music_rounded, size: 18),
+                  label: const Text("Request this song"),
                 ),
               ],
             ),
@@ -4189,6 +4200,14 @@ class _ProfileTabView extends StatelessWidget {
                 children: [
                   _buildAccountProfileTile(context),
                   _buildPremiumTile(context),
+                  _buildSettingsTile(
+                    context,
+                    icon: Icons.library_music_rounded,
+                    iconColor: HomeScreen.nupeGreen,
+                    title: "Request a Song",
+                    subtitle: "Ask us to add a song you can't find",
+                    onTap: () => showSongRequestDialog(context),
+                  ),
                   // ── Admin-only: Download Analytics ──
                   if (authController.isStaff)
                     _buildSettingsTile(
