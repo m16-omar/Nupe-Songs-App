@@ -3679,9 +3679,10 @@ class _ProfileTabView extends StatelessWidget {
     );
   }
 
-  String _formatBytesToGB(int bytes) {
-    if (bytes <= 0) return "0.0 GB";
-    return "${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB";
+  String _formatBytes(int bytes) {
+    const mb = 1024 * 1024;
+    if (bytes >= 1024 * mb) return "${(bytes / (1024 * mb)).toStringAsFixed(1)} GB";
+    return "${(bytes / mb).toStringAsFixed(1)} MB";
   }
 
   void _showNotificationsBottomSheet(
@@ -3901,81 +3902,6 @@ class _ProfileTabView extends StatelessWidget {
     );
   }
 
-  void _showDownloadLocationBottomSheet(
-    BuildContext context,
-    SettingsController settings,
-    bool isDark,
-    Color textColor,
-    Color subtitleColor,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Consumer<SettingsController>(
-              builder: (context, settingsCtrl, _) {
-                final sheetIconColor = isDark ? Colors.white70 : const Color(0xFF33374B);
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white24 : Colors.black12,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Text(
-                      "Download Location",
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ListTile(
-                      leading: Icon(Icons.phone_android_rounded, color: settingsCtrl.downloadLocation == 'Internal Storage/Music' ? HomeScreen.nupeGreen : sheetIconColor),
-                      title: Text("Internal Storage", style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                      subtitle: Text("Internal Storage/Music", style: TextStyle(color: subtitleColor, fontSize: 12)),
-                      trailing: settingsCtrl.downloadLocation == 'Internal Storage/Music'
-                          ? const Icon(Icons.check_circle_rounded, color: HomeScreen.nupeGreen)
-                          : null,
-                      onTap: () {
-                        settingsCtrl.setDownloadLocation("Internal Storage/Music");
-                        Navigator.pop(context);
-                      },
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.sd_storage_rounded, color: settingsCtrl.downloadLocation == 'SD Card/Music' ? HomeScreen.nupeGreen : sheetIconColor),
-                      title: Text("SD Card", style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                      subtitle: Text("SD Card/Music", style: TextStyle(color: subtitleColor, fontSize: 12)),
-                      trailing: settingsCtrl.downloadLocation == 'SD Card/Music'
-                          ? const Icon(Icons.check_circle_rounded, color: HomeScreen.nupeGreen)
-                          : null,
-                      onTap: () {
-                        settingsCtrl.setDownloadLocation("SD Card/Music");
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   void _showManageDownloadsBottomSheet(
     BuildContext context,
     SettingsController settings,
@@ -3993,9 +3919,9 @@ class _ProfileTabView extends StatelessWidget {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Consumer<SettingsController>(
-              builder: (context, settingsCtrl, _) {
-                final sizeStr = _formatBytesToGB(settingsCtrl.downloadedBytes);
+            child: Consumer<MusicController>(
+              builder: (context, music, _) {
+                final sizeStr = _formatBytes(music.downloadedBytes);
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -4028,10 +3954,9 @@ class _ProfileTabView extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.delete_sweep_rounded, color: Colors.redAccent),
                       title: const Text("Clear Downloaded Cache", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-                      subtitle: Text("Permanently delete all offline music assets", style: TextStyle(color: subtitleColor, fontSize: 12)),
+                      subtitle: Text("Delete every song saved inside Nupe Songs", style: TextStyle(color: subtitleColor, fontSize: 12)),
                       onTap: () {
-                        settingsCtrl.clearDownloads();
-                        context.read<MusicController>().clearDownloadedSongIds();
+                        music.clearDownloadedSongIds();
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -4869,27 +4794,13 @@ class _ProfileTabView extends StatelessWidget {
                   ),
                   _buildSettingsTile(
                     context,
-                    icon: Icons.folder_open_rounded,
-                    title: "Download Location",
-                    subtitle: settings.downloadLocation,
-                    trailing: Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      color: arrowColor,
-                      size: 14,
-                    ),
-                    onTap: () {
-                      _showDownloadLocationBottomSheet(context, settings, isDark, textColor, subtitleColor);
-                    },
-                  ),
-                  _buildSettingsTile(
-                    context,
                     icon: Icons.storage_rounded,
                     title: "Manage Downloads",
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _formatBytesToGB(settings.downloadedBytes),
+                          _formatBytes(context.watch<MusicController>().downloadedBytes),
                           style: TextStyle(color: subtitleColor, fontSize: 14),
                         ),
                         const SizedBox(width: 8),

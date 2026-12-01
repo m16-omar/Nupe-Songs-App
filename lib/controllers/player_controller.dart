@@ -127,7 +127,8 @@ class PlayerController extends ChangeNotifier {
       artworkPath: _currentSong!.artworkPath,
     );
     
-    _audioService.play(_currentSong!.path);
+    final saved = _musicController?.localPathFor(_currentSong!);
+    _audioService.play(saved != null ? Uri.file(saved).toString() : _currentSong!.path);
     _applySettings();
     _musicController?.logPlay(_currentSong!.id);
     _addToRecentlyPlayed(_currentSong!);

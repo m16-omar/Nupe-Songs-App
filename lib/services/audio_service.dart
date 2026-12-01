@@ -79,6 +79,9 @@ class MyAudioHandler extends auds.BaseAudioHandler with auds.QueueHandler {
     }
     if (finalPath.startsWith('http://') || finalPath.startsWith('https://')) {
       await _player.play(UrlSource(finalPath));
+    } else if (finalPath.startsWith('file://')) {
+      // A song downloaded inside the app.
+      await _player.play(DeviceFileSource(Uri.parse(finalPath).toFilePath()));
     } else {
       await _player.play(AssetSource(finalPath));
     }

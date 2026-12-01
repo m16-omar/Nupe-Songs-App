@@ -10,9 +10,14 @@ import '../models/album_model.dart';
 import '../models/artist_model.dart';
 import '../models/genre_model.dart';
 import '../models/playlist_model.dart';
+import '../services/download_service.dart';
 import '../services/storage_service.dart';
 
 class MusicController extends ChangeNotifier {
+  MusicController({DownloadService? downloads}) : _downloads = downloads ?? DownloadService();
+
+  final DownloadService _downloads;
+  final Set<String> _downloadingIds = {};
   final StorageService _storage = StorageService();
   bool _isStorageInitialized = false;
   List<String> _downloadedSongIds = [];
@@ -36,6 +41,14 @@ class MusicController extends ChangeNotifier {
   List<PlaylistModel> get featuredPlaylists => _featuredPlaylists;
   bool get isLoading => _isLoading;
   List<String> get downloadedSongIds => _downloadedSongIds;
+
+  /// Space used by downloaded songs, in bytes.
+  int get downloadedBytes => _downloads.totalBytes;
+
+  bool isDownloading(String songId) => _downloadingIds.contains(songId);
+
+  /// The copy saved inside the app, or null when the song has to be streamed.
+  String? localPathFor(SongModel song) => _downloads.pathFor(song.id, song.path);
 
   Future<void> _ensureStorage() async {
     if (!_isStorageInitialized) {
@@ -232,6 +245,13 @@ class MusicController extends ChangeNotifier {
     notifyListeners();
 
     await _ensureStorage();
+    try {
+      await _downloads.init();
+    } catch (e) {
+      if (kDebugMode) {
+        print('Download storage is unavailable: $e');
+      }
+    }
     final cachedIds = _storage.getString('music_downloaded_ids');
     _downloadedSongIds = cachedIds != null ? List<String>.from(jsonDecode(cachedIds)) : [];
 
@@ -479,15 +499,30 @@ class MusicController extends ChangeNotifier {
     }
   }
 
-  Future<void> downloadSong(String songId) async {
-    await _ensureStorage();
-    if (!_downloadedSongIds.contains(songId)) {
-      _downloadedSongIds.add(songId);
+  /// Saves a song inside the app (never in the user's own storage).
+  /// Returns false if the audio couldn't be downloaded.
+  Future<bool> downloadSong(String songId) async {
+    final song = _songs.where((s) => s.id == songId).firstOrNull;
+    if (song == null || !_downloadingIds.add(songId)) return false;
+    notifyListeners();
+    try {
+      await _ensureStorage();
+      await _downloads.save(songId, song.path);
+      if (!_downloadedSongIds.contains(songId)) _downloadedSongIds.add(songId);
       await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
       await _saveOfflineLyrics(songId);
       notifyListeners();
       // Report to the backend so download analytics stay accurate.
       unawaited(logDownload(songId));
+      return true;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Download of song $songId failed: $e');
+      }
+      return false;
+    } finally {
+      _downloadingIds.remove(songId);
+      notifyListeners();
     }
   }
 
@@ -501,6 +536,7 @@ class MusicController extends ChangeNotifier {
     await _ensureStorage();
     if (_downloadedSongIds.contains(songId)) {
       _downloadedSongIds.remove(songId);
+      await _downloads.remove(songId);
       await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
       await _removeOfflineLyrics(songId);
       notifyListeners();
@@ -510,6 +546,7 @@ class MusicController extends ChangeNotifier {
   Future<void> clearDownloadedSongIds() async {
     await _ensureStorage();
     _downloadedSongIds.clear();
+    await _downloads.clear();
     await _storage.setString('music_downloaded_ids', jsonEncode(_downloadedSongIds));
     _offlineLyricsCache = {};
     await _storage.remove(_offlineLyricsKey);
