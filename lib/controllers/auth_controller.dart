@@ -230,6 +230,43 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Asks Nupe Studio to add a song. Returns whether it was sent and a message
+  /// for the listener.
+  Future<(bool, String)> requestSong({
+    required String title,
+    String artist = '',
+    String note = '',
+  }) async {
+    if (!_isAuthenticated) return (false, 'Sign in to request a song');
+    final body = json.encode({
+      'title': title.trim(),
+      'artist': artist.trim(),
+      'note': note.trim(),
+    });
+    Future<http.Response> send() =>
+        _sendRequest('POST', '/song-requests', headers: ApiSession.headers(), body: body);
+    try {
+      var response = await send();
+      if (response.statusCode == 401 && await _refreshAccessToken()) {
+        response = await send();
+      }
+      switch (response.statusCode) {
+        case 201:
+          return (true, 'Thanks! Your song request was sent');
+        case 200:
+          return (true, "You've already requested this song");
+        case 401:
+          return (false, 'Your session has expired. Sign in again to request a song.');
+        case 429:
+          return (false, "You've sent several requests. Please try again later.");
+        default:
+          return (false, _parseErrorBody(response));
+      }
+    } catch (_) {
+      return (false, "Your request couldn't be sent. Check your connection and try again.");
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Public auth API
   // ---------------------------------------------------------------------------
