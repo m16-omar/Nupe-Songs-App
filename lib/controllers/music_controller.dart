@@ -45,6 +45,9 @@ class MusicController extends ChangeNotifier {
   /// Space used by downloaded songs, in bytes.
   int get downloadedBytes => _downloads.totalBytes;
 
+  /// Downloads need the app's private storage, which the web build doesn't have.
+  bool get canDownload => !kIsWeb;
+
   bool isDownloading(String songId) => _downloadingIds.contains(songId);
 
   /// The copy saved inside the app, or null when the song has to be streamed.
@@ -85,7 +88,7 @@ class MusicController extends ChangeNotifier {
       } else {
         final port = _activePort ?? await _findActivePort();
         if (port == null) return;
-        final host = _activeHost ?? (Platform.isAndroid ? '10.0.2.2' : '127.0.0.1');
+        final host = _activeHost ?? ApiConstants.localHost;
         uri = Uri.parse('http://$host:$port/api/songs/$songId/play');
       }
       
@@ -117,7 +120,7 @@ class MusicController extends ChangeNotifier {
       } else {
         final port = _activePort ?? await _findActivePort();
         if (port == null) return;
-        final host = _activeHost ?? (Platform.isAndroid ? '10.0.2.2' : '127.0.0.1');
+        final host = _activeHost ?? ApiConstants.localHost;
         uri = Uri.parse('http://$host:$port/api/songs/$songId/download');
       }
       
@@ -218,7 +221,7 @@ class MusicController extends ChangeNotifier {
   }
 
   Future<int?> _findActivePort() async {
-    final host = Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
+    final host = ApiConstants.localHost;
     final ports = [8082, 8000];
     for (final port in ports) {
       try {
@@ -246,7 +249,7 @@ class MusicController extends ChangeNotifier {
 
     await _ensureStorage();
     try {
-      await _downloads.init();
+      if (canDownload) await _downloads.init();
     } catch (e) {
       if (kDebugMode) {
         print('Download storage is unavailable: $e');
@@ -293,7 +296,7 @@ class MusicController extends ChangeNotifier {
       final found = await _findActivePort();
       _activePort = found;
       if (found == null) return null;
-      host = Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
+      host = ApiConstants.localHost;
       _activeHost = host;
       port = found;
       base = 'http://$host:$port/api';
@@ -502,6 +505,8 @@ class MusicController extends ChangeNotifier {
   /// Saves a song inside the app (never in the user's own storage).
   /// Returns false if the audio couldn't be downloaded.
   Future<bool> downloadSong(String songId) async {
+    // Browsers have no private app storage to save songs into.
+    if (!canDownload) return false;
     final song = _songs.where((s) => s.id == songId).firstOrNull;
     if (song == null || !_downloadingIds.add(songId)) return false;
     notifyListeners();

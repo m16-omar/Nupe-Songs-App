@@ -96,7 +96,7 @@ class AuthController extends ChangeNotifier {
     dynamic lastException;
 
     for (final port in ports) {
-      final host = Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
+      final host = ApiConstants.localHost;
       final uri = Uri.parse('http://$host:$port/api$path');
 
       try {

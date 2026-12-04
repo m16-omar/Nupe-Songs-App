@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:io' show exit;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -66,7 +67,8 @@ class MyApp extends StatelessWidget {
               try {
                 await SystemNavigator.pop();
               } catch (_) {}
-              exit(0);
+              // A web page can't close itself; pausing is enough there.
+              if (!kIsWeb) exit(0);
             };
             return player;
           },
@@ -92,8 +94,39 @@ class MyApp extends StatelessWidget {
               scaffoldBackgroundColor: const Color(0xFF08080A),
             ),
             home: const SplashScreen(),
+            builder: kIsWeb ? (context, child) => _PhoneFrame(child: child) : null,
           );
         },
+      ),
+    );
+  }
+}
+
+/// On the web, keeps the phone-designed UI in a centred, phone-width column
+/// instead of stretching it across a desktop screen.
+class _PhoneFrame extends StatelessWidget {
+  const _PhoneFrame({required this.child});
+
+  final Widget? child;
+  static const double _maxWidth = 480;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    if (media.size.width <= _maxWidth) return child ?? const SizedBox.shrink();
+    return ColoredBox(
+      color: const Color(0xFF050507),
+      child: Center(
+        child: ClipRect(
+          child: SizedBox(
+            width: _maxWidth,
+            child: MediaQuery(
+              // Screens size themselves from MediaQuery, so report the column width.
+              data: media.copyWith(size: Size(_maxWidth, media.size.height)),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        ),
       ),
     );
   }

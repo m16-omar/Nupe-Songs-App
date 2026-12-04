@@ -266,7 +266,7 @@ class SongTile extends StatelessWidget {
 
                 // Also offered for songs listed as downloads before the app
                 // saved the audio itself.
-                if (musicController.localPathFor(song) == null)
+                if (musicController.canDownload && musicController.localPathFor(song) == null)
                   ListTile(
                     leading: const Icon(Icons.download_rounded, color: nupeBlue),
                     title: Text("Download", style: TextStyle(color: textColor)),

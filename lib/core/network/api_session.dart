@@ -1,4 +1,6 @@
-import 'dart:io';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Holds the signed-in listener's access token so every request to the
 /// Nupe Songs backend can be attributed to that listener.
@@ -12,6 +14,7 @@ class ApiSession {
 
   /// Short platform label stored on the listener record (max 30 chars).
   static String get platform {
+    if (kIsWeb) return 'Web';
     if (Platform.isIOS) return 'iOS';
     if (Platform.isAndroid) return 'Android';
     return Platform.operatingSystem;
