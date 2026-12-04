@@ -8,7 +8,7 @@ import '../../controllers/settings_controller.dart';
 import '../../models/song_model.dart';
 
 /// Brand colours (same as the player screen).
-const Color _nupeBlue = Color(0xFF001199);
+const Color _nupeBlue = Color(0xFFC9962B);
 const Color _nupeGreen = Color(0xFF389F38);
 
 /// Index of the lyric line playing at [position] (-1 before the first line).
@@ -145,7 +145,7 @@ class _LyricsViewState extends State<LyricsView> {
     _prepare();
     final isDark = widget.isDark;
     final strong = isDark ? Colors.white : _nupeBlue;
-    final body = isDark ? Colors.white : const Color(0xFF0C1026);
+    final body = isDark ? Colors.white : const Color(0xFF17140D);
     final base = (widget.large ? 22.0 : 17.0) * widget.textScale;
 
     if (_lines.isEmpty) {
@@ -406,7 +406,7 @@ void showLyricsSettingsSheet(BuildContext context, SongModel song) {
       return Consumer<SettingsController>(
         builder: (ctx, settings, _) {
           final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final muted = isDark ? Colors.white60 : const Color(0xFF6B728E);
+          final muted = isDark ? Colors.white60 : const Color(0xFF6F6656);
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
@@ -499,9 +499,9 @@ class LyricsScreen extends StatelessWidget {
     final settings = context.watch<SettingsController>();
     final song = player.currentSong;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF03040B) : const Color(0xFFF6F8FD);
-    final text = isDark ? Colors.white : const Color(0xFF0C1026);
-    final muted = isDark ? Colors.white54 : const Color(0xFF6B728E);
+    final bg = isDark ? const Color(0xFF03040B) : const Color(0xFFFAF7F1);
+    final text = isDark ? Colors.white : const Color(0xFF17140D);
+    final muted = isDark ? Colors.white54 : const Color(0xFF6F6656);
 
     if (song == null) {
       return Scaffold(backgroundColor: bg, appBar: AppBar(), body: Center(child: Text('No active playback', style: TextStyle(color: muted))));

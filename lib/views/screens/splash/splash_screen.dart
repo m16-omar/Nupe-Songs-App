@@ -26,7 +26,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   String _loadingText = "Loading Nupe Songs...";
 
   // Brand Colors from screenshot
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 

@@ -25,7 +25,7 @@ class _AdminDownloadsScreenState extends State<AdminDownloadsScreen>
   String? _errorSongs;
 
   // Brand colours
-  static const Color nupeBlue  = Color(0xFF001199);
+  static const Color nupeBlue  = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
 
   @override

@@ -16,7 +16,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   late AnimationController _vinylController;
 
   // Brand Colors
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 
@@ -288,7 +288,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
             height: 180,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF111116),
+              color: const Color(0xFF120F0B),
               border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1.5),
               boxShadow: [
                 BoxShadow(
@@ -429,7 +429,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
       height: 180,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xFF111116),
+        color: const Color(0xFF120F0B),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 1),
         boxShadow: [
           BoxShadow(

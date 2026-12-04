@@ -10,7 +10,7 @@ class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key});
 
   // Brand Colors
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 
@@ -36,17 +36,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final song = playerController.currentSong;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF6B728E);
-    final backgroundColor = isDark ? const Color(0xFF03040B) : const Color(0xFFF6F8FD);
-    final appBarTextColor = isDark ? Colors.white70 : const Color(0xFF6B728E);
-    final appIconColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF6F6656);
+    final backgroundColor = isDark ? const Color(0xFF03040B) : const Color(0xFFFAF7F1);
+    final appBarTextColor = isDark ? Colors.white70 : const Color(0xFF6F6656);
+    final appIconColor = isDark ? Colors.white : const Color(0xFF17140D);
     final appFavIconColor = isDark ? Colors.white70 : const Color(0xFF33374B);
-    final coverBgColor = isDark ? const Color(0xFF151824) : const Color(0xFFEFF2F9);
+    final coverBgColor = isDark ? const Color(0xFF151824) : const Color(0xFFF3EEE3);
     final coverIconColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05);
     final sliderInactiveColor = isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08);
     final sliderThumbColor = isDark ? Colors.white : PlayerScreen.nupeBlue;
-    final controlIconColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final controlIconColor = isDark ? Colors.white : const Color(0xFF17140D);
     final secondaryControlIconColor = isDark ? Colors.white54 : const Color(0xFF757A90);
 
     final coverShadow = isDark
@@ -137,8 +137,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   return Consumer<PlayerController>(
                     builder: (context, pc, _) {
                       final isDark = Theme.of(context).brightness == Brightness.dark;
-                      final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-                      final cardColor = isDark ? const Color(0xFF1E1E22) : Colors.white;
+                      final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+                      final cardColor = isDark ? const Color(0xFF221D15) : Colors.white;
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                         decoration: BoxDecoration(

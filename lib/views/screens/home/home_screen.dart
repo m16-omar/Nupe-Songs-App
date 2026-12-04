@@ -16,13 +16,16 @@ import '../../widgets/song_request_dialog.dart';
 import '../../widgets/song_tile.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/album_card.dart';
+import '../../widgets/fx/nupe_backdrop.dart';
+import '../../widgets/fx/nupe_hero.dart';
+import '../../widgets/fx/tilt_card.dart';
 import '../player/player_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   // Brand Colors
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 
@@ -60,13 +63,19 @@ class _HomeScreenState extends State<HomeScreen> {
         : 0.0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = isDark
-        ? const Color(0xFF08080A)
-        : const Color(0xFFF6F8FD);
+        ? const Color(0xFF070605)
+        : const Color(0xFFFAF7F1);
 
     return Scaffold(
       backgroundColor: backgroundColor, // Adaptive background
       body: Stack(
         children: [
+          // Warm gradient backdrop with gold/green orbs (drift only with 3D on).
+          Positioned.fill(
+            child: NupeBackdrop(
+              animate: context.watch<SettingsController>().effects3dEnabled(context),
+            ),
+          ),
           // Dynamic Tab view body
           IndexedStack(
             index: _currentTab,
@@ -165,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isGuest = context.watch<AuthController>().isGuest;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final barBgColor = isDark
-        ? const Color(0xFF08080A).withValues(alpha: 0.88)
+        ? const Color(0xFF070605).withValues(alpha: 0.88)
         : Colors.white.withValues(alpha: 0.88);
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.05)
@@ -219,10 +228,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildNoDownloadsGuestScreen(BuildContext context, AuthController authController) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF6B728E);
-    final backgroundColor = isDark ? const Color(0xFF08080A) : const Color(0xFFF6F8FD);
-    final cardColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF6F6656);
+    final backgroundColor = isDark ? const Color(0xFF070605) : const Color(0xFFFAF7F1);
+    final cardColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final borderColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05);
 
     return Scaffold(
@@ -281,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 100,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isDark ? const Color(0xFF1E1E22) : Colors.white,
+                        color: isDark ? const Color(0xFF221D15) : Colors.white,
                         border: Border.all(
                           color: HomeScreen.nupeGreen.withValues(alpha: 0.3),
                           width: 2.5,
@@ -480,10 +489,10 @@ class _HomeTabViewState extends State<_HomeTabView> {
 
   void _showFilterSheet(BuildContext context, MusicController musicController) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6B728E);
-    final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
-    final innerContainerColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6F6656);
+    final sheetBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
+    final innerContainerColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
 
     // Genres from Nupe Studio that have songs, in Studio order
     final uniqueGenres = ["All", ...musicController.genreNames];
@@ -675,7 +684,7 @@ class _HomeTabViewState extends State<_HomeTabView> {
     final musicController = context.watch<MusicController>();
     final playerController = context.watch<PlayerController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
 
     final filteredPopularSongs = List<SongModel>.from(musicController.songs);
 
@@ -702,11 +711,11 @@ class _HomeTabViewState extends State<_HomeTabView> {
     }
     final subtitleColor = isDark
         ? Colors.white.withValues(alpha: 0.45)
-        : const Color(0xFF6B728E);
+        : const Color(0xFF6F6656);
     final innerContainerColor = isDark
-        ? const Color(0xFF1E1E22)
-        : const Color(0xFFEFF2F9);
-    final searchBgColor = isDark ? const Color(0xFF151518) : Colors.white;
+        ? const Color(0xFF221D15)
+        : const Color(0xFFF3EEE3);
+    final searchBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final searchBorder = isDark
         ? null
         : Border.all(color: Colors.black.withValues(alpha: 0.05));
@@ -724,12 +733,12 @@ class _HomeTabViewState extends State<_HomeTabView> {
         ? Colors.white.withValues(alpha: 0.3)
         : Colors.black38;
     final backgroundColor = isDark
-        ? const Color(0xFF08080A)
-        : const Color(0xFFF6F8FD);
+        ? const Color(0xFF070605)
+        : const Color(0xFFFAF7F1);
 
     return RefreshIndicator(
       color: HomeScreen.nupeGreen,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       onRefresh: () async {
         await musicController.loadMusic();
       },
@@ -924,6 +933,10 @@ class _HomeTabViewState extends State<_HomeTabView> {
               ),
               const SizedBox(height: 24),
 
+              // 3D hero: floating vinyl, notes and quick play buttons
+              const NupeHero(),
+              const SizedBox(height: 28),
+
               // Category Cards (Horizontal Row)
               _buildCategoryRow(context),
               const SizedBox(height: 28),
@@ -942,9 +955,9 @@ class _HomeTabViewState extends State<_HomeTabView> {
                     ? playerController.recentlyPlayed
                     : musicController.latestSongs;
                 final isDark = Theme.of(context).brightness == Brightness.dark;
-                final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
-                final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-                final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+                final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
+                final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+                final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
 
                 return SizedBox(
                   height: 160,
@@ -975,7 +988,12 @@ class _HomeTabViewState extends State<_HomeTabView> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         // Artwork
-                                        ClipRRect(
+                                        TiltCard(
+                                          enabled: context.watch<SettingsController>().effects3dEnabled(context),
+                                          current: playerController.currentSong?.id == song.id,
+                                          playing: playerController.currentSong?.id == song.id && playerController.isPlaying,
+                                          radius: 14,
+                                          child: ClipRRect(
                                           borderRadius: BorderRadius.circular(14),
                                           child: Container(
                                             width: 120,
@@ -1007,7 +1025,7 @@ class _HomeTabViewState extends State<_HomeTabView> {
                                                     color: Colors.white24,
                                                   ),
                                           ),
-                                        ),
+                                        )),
                                         const SizedBox(height: 8),
                                         // Song title
                                         Text(
@@ -1101,7 +1119,7 @@ class _HomeTabViewState extends State<_HomeTabView> {
     VoidCallback? onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1143,7 +1161,7 @@ class _HomeTabViewState extends State<_HomeTabView> {
   // Category Icon buttons
   Widget _buildCategoryRow(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final containerBgColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final containerBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.03)
         : const Color(0xFFEBEFFB);
@@ -1226,9 +1244,9 @@ class _HomeTabViewState extends State<_HomeTabView> {
   // Published playlists from Nupe Studio — tap to play the whole playlist
   Widget _buildStudioPlaylists(PlayerController player, MusicController music) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
     final playlists = music.featuredPlaylists;
 
     return SizedBox(
@@ -1310,7 +1328,14 @@ class _HomeTabViewState extends State<_HomeTabView> {
         itemCount: latestSongs.length,
         itemBuilder: (context, index) {
           final song = latestSongs[index];
-          return GestureDetector(
+          return Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: TiltCard(
+            enabled: context.watch<SettingsController>().effects3dEnabled(context),
+            current: player.currentSong?.id == song.id,
+            playing: player.currentSong?.id == song.id && player.isPlaying,
+            radius: 24,
+            child: GestureDetector(
             onTap: () {
               player.playSong(song, latestSongs);
               Navigator.of(context).push(
@@ -1336,7 +1361,6 @@ class _HomeTabViewState extends State<_HomeTabView> {
             },
             child: Container(
               width: 145,
-              margin: const EdgeInsets.only(right: 14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
@@ -1442,7 +1466,7 @@ class _HomeTabViewState extends State<_HomeTabView> {
                 ),
               ),
             ),
-          );
+          )));
         },
       ),
     );
@@ -1752,10 +1776,10 @@ class _SearchTabViewState extends State<_SearchTabView> {
     final playerController = context.watch<PlayerController>();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
-    final searchBgColor = isDark ? const Color(0xFF151518) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
+    final searchBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final searchBorder = isDark ? null : Border.all(color: Colors.black.withValues(alpha: 0.05));
     final searchShadow = isDark ? null : [
       BoxShadow(
@@ -1854,7 +1878,7 @@ class _SearchTabViewState extends State<_SearchTabView> {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? HomeScreen.nupeGreen
-                                : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9)),
+                                : (isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3)),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Center(
@@ -2197,18 +2221,18 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
     // For guests: always show Downloads sub-tab (index 4)
     final effectiveSubTab = isGuest ? 4 : _activeSubTab;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final backgroundColor = isDark
-        ? const Color(0xFF08080A)
-        : const Color(0xFFF6F8FD);
+        ? const Color(0xFF070605)
+        : const Color(0xFFFAF7F1);
     final coverBgColor = isDark
-        ? const Color(0xFF1E1E22)
-        : const Color(0xFFEFF2F9);
+        ? const Color(0xFF221D15)
+        : const Color(0xFFF3EEE3);
 
     return RefreshIndicator(
       color: HomeScreen.nupeGreen,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       onRefresh: () async {
         await Future.wait([
           context.read<PlaylistController>().loadPlaylists(),
@@ -2484,7 +2508,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   Widget _buildSubTabBar() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
     final subtitleColor = isDark ? Colors.white38 : const Color(0xFF757A90);
 
     final tabs = ["Playlists", "Songs", "Albums", "Artists", "Downloads", "Favorites"];
@@ -2538,9 +2562,9 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   void _showCreatePlaylistDialog(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-    final cardColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+    final cardColor = isDark ? const Color(0xFF15120D) : Colors.white;
 
     final nameController = TextEditingController();
     final descController = TextEditingController();
@@ -2656,12 +2680,12 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   Widget _buildCreatePlaylistTile() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final containerBgColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final containerBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.03)
         : Colors.black.withValues(alpha: 0.04);
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final arrowColor = isDark ? Colors.white24 : Colors.black26;
 
     return InkWell(
@@ -2746,7 +2770,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   Widget _buildLibrarySectionHeaderForTab(int tabIndex) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
     
     String title = "My Playlists";
     if (tabIndex == 1) title = "All Songs";
@@ -2795,9 +2819,9 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
     PlayerController playerController,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
 
     final albumSongs = musicController.songs.where((s) => album.songIds.contains(s.id)).toList();
 
@@ -2865,9 +2889,9 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
     PlayerController playerController,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
 
     final artistSongs = musicController.songs.where((s) => artist.songIds.contains(s.id)).toList();
 
@@ -2931,11 +2955,11 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   Widget _buildPlaylistTile(PlaylistModel playlist) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final coverBgColor = isDark
-        ? const Color(0xFF1E1E22)
-        : const Color(0xFFEFF2F9);
+        ? const Color(0xFF221D15)
+        : const Color(0xFFF3EEE3);
     final arrowColor = isDark ? Colors.white38 : Colors.black45;
 
     final isFavorites = playlist.name.toLowerCase().contains('favorite');
@@ -3013,9 +3037,9 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   void _showPlaylistOptions(PlaylistModel playlist, bool isFavorites) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? const Color(0xFF141416) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white54 : const Color(0xFF6B728E);
+    final sheetBg = isDark ? const Color(0xFF15120D) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white54 : const Color(0xFF6F6656);
 
     showModalBottomSheet(
       context: context,
@@ -3048,7 +3072,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
                       child: Container(
                         width: 48,
                         height: 48,
-                        color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9),
+                        color: isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3),
                         child: isFavorites
                             ? Container(
                                 decoration: const BoxDecoration(
@@ -3142,7 +3166,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
         title: Text(
           'Delete Playlist?',
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0C1026),
+            color: isDark ? Colors.white : const Color(0xFF17140D),
             fontWeight: FontWeight.bold,
             fontSize: 17,
           ),
@@ -3150,7 +3174,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
         content: Text(
           '"${playlist.name}" will be permanently deleted.',
           style: TextStyle(
-            color: isDark ? Colors.white54 : const Color(0xFF6B728E),
+            color: isDark ? Colors.white54 : const Color(0xFF6F6656),
             fontSize: 14,
           ),
         ),
@@ -3181,7 +3205,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
         title: Text(
           'Clear Playlist?',
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0C1026),
+            color: isDark ? Colors.white : const Color(0xFF17140D),
             fontWeight: FontWeight.bold,
             fontSize: 17,
           ),
@@ -3189,7 +3213,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
         content: Text(
           '"${playlist.name}" songs will be removed. The playlist itself will remain.',
           style: TextStyle(
-            color: isDark ? Colors.white54 : const Color(0xFF6B728E),
+            color: isDark ? Colors.white54 : const Color(0xFF6F6656),
             fontSize: 14,
           ),
         ),
@@ -3214,7 +3238,7 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
 
   Widget _buildRecentlyPlayedHeader() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3265,9 +3289,9 @@ class _LibraryTabViewState extends State<_LibraryTabView> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final coverBgColor = isDark
-        ? const Color(0xFF1E1E22)
-        : const Color(0xFFEFF2F9);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+        ? const Color(0xFF221D15)
+        : const Color(0xFFF3EEE3);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
 
     final recentSongs = playerController.recentlyPlayed.isNotEmpty
         ? playerController.recentlyPlayed
@@ -3412,7 +3436,7 @@ class _ProfileTabView extends StatelessWidget {
     }
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF141416) : Colors.white,
+        color: isDark ? const Color(0xFF15120D) : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark
@@ -3443,8 +3467,8 @@ class _ProfileTabView extends StatelessWidget {
     VoidCallback? onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final defaultIconColor = isDark ? Colors.white70 : const Color(0xFF33374B);
 
     return InkWell(
@@ -3486,8 +3510,8 @@ class _ProfileTabView extends StatelessWidget {
 
   Widget _buildAccountProfileTile(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final arrowColor = isDark ? Colors.white24 : Colors.black26;
     final authController = context.watch<AuthController>();
 
@@ -3520,7 +3544,7 @@ class _ProfileTabView extends StatelessWidget {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+              backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
               title: Text(
                 "Profile Photo",
                 style: TextStyle(
@@ -3618,8 +3642,8 @@ class _ProfileTabView extends StatelessWidget {
 
   Widget _buildPremiumTile(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final arrowColor = isDark ? Colors.white24 : Colors.black26;
 
     return InkWell(
@@ -3708,7 +3732,7 @@ class _ProfileTabView extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -3835,7 +3859,7 @@ class _ProfileTabView extends StatelessWidget {
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -3922,7 +3946,7 @@ class _ProfileTabView extends StatelessWidget {
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -3996,12 +4020,12 @@ class _ProfileTabView extends StatelessWidget {
     final authController = context.watch<AuthController>();
     final playerController = context.watch<PlayerController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
     final arrowColor = isDark ? Colors.white24 : Colors.black26;
     final backgroundColor = isDark
-        ? const Color(0xFF08080A)
-        : const Color(0xFFF6F8FD);
+        ? const Color(0xFF070605)
+        : const Color(0xFFFAF7F1);
 
     final String name = authController.isAuthenticated
         ? (authController.userName ?? "Nupe User")
@@ -4012,7 +4036,7 @@ class _ProfileTabView extends StatelessWidget {
 
     return RefreshIndicator(
       color: HomeScreen.nupeGreen,
-      backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
       onRefresh: () async {
         await authController.tryAutoLogin();
       },
@@ -4091,7 +4115,7 @@ class _ProfileTabView extends StatelessWidget {
                               context: context,
                               builder: (context) => AlertDialog(
                                 backgroundColor: isDark
-                                    ? const Color(0xFF141416)
+                                    ? const Color(0xFF15120D)
                                     : Colors.white,
                                 title: Text(
                                   "Profile Photo",
@@ -4153,8 +4177,8 @@ class _ProfileTabView extends StatelessWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: isDark
-                                    ? const Color(0xFF1E1E22)
-                                    : const Color(0xFFEFF2F9),
+                                    ? const Color(0xFF221D15)
+                                    : const Color(0xFFF3EEE3),
                                 border: Border.all(
                                   color: HomeScreen.nupeGreen.withValues(
                                     alpha: 0.3,
@@ -4213,7 +4237,7 @@ class _ProfileTabView extends StatelessWidget {
                     _buildSettingsTile(
                       context,
                       icon: Icons.bar_chart_rounded,
-                      iconColor: const Color(0xFF001199),
+                      iconColor: const Color(0xFFC9962B),
                       title: 'Download Analytics',
                       subtitle: 'View per-user download stats',
                       onTap: () {
@@ -4279,7 +4303,7 @@ class _ProfileTabView extends StatelessWidget {
                     onTap: () {
                       showModalBottomSheet(
                         context: context,
-                        backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+                        backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                         ),
@@ -4383,7 +4407,7 @@ class _ProfileTabView extends StatelessWidget {
                     onTap: () {
                       showModalBottomSheet(
                         context: context,
-                        backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+                        backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                         ),
@@ -4458,7 +4482,7 @@ class _ProfileTabView extends StatelessWidget {
                                                   decoration: BoxDecoration(
                                                     color: isSelected
                                                         ? HomeScreen.nupeGreen.withValues(alpha: 0.15)
-                                                        : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9)),
+                                                        : (isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3)),
                                                     borderRadius: BorderRadius.circular(12),
                                                     border: Border.all(
                                                       color: isSelected
@@ -4505,7 +4529,7 @@ class _ProfileTabView extends StatelessWidget {
                     onTap: () {
                       showModalBottomSheet(
                         context: context,
-                        backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+                        backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                         ),
@@ -4596,7 +4620,7 @@ class _ProfileTabView extends StatelessWidget {
                                                     decoration: BoxDecoration(
                                                       color: isSelected
                                                           ? HomeScreen.nupeGreen.withValues(alpha: 0.15)
-                                                          : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9)),
+                                                          : (isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3)),
                                                       borderRadius: BorderRadius.circular(12),
                                                       border: Border.all(
                                                         color: isSelected
@@ -4721,7 +4745,7 @@ class _ProfileTabView extends StatelessWidget {
                     onTap: () {
                       showModalBottomSheet(
                         context: context,
-                        backgroundColor: isDark ? const Color(0xFF141416) : Colors.white,
+                        backgroundColor: isDark ? const Color(0xFF15120D) : Colors.white,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
                         ),
@@ -4856,6 +4880,25 @@ class _ProfileTabView extends StatelessWidget {
                       },
                     ),
                   ),
+                  _buildSettingsTile(
+                    context,
+                    icon: Icons.view_in_ar_rounded,
+                    title: "3D effects",
+                    subtitle: "Auto turns them off when your phone asks for less motion",
+                    trailing: DropdownButton<String>(
+                      value: settings.effects3d,
+                      underline: const SizedBox.shrink(),
+                      borderRadius: BorderRadius.circular(14),
+                      items: const [
+                        DropdownMenuItem(value: 'auto', child: Text('Auto')),
+                        DropdownMenuItem(value: 'on', child: Text('On')),
+                        DropdownMenuItem(value: 'off', child: Text('Off')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) settings.setEffects3d(v);
+                      },
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 24),
@@ -4892,9 +4935,9 @@ class _ProfileTabView extends StatelessWidget {
 
   void _showAboutAppDialog(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-    final cardColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+    final cardColor = isDark ? const Color(0xFF15120D) : Colors.white;
 
     showDialog(
       context: context,
@@ -4919,8 +4962,8 @@ class _ProfileTabView extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isDark
-                      ? const Color(0xFF1E1E22)
-                      : const Color(0xFFEFF2F9),
+                      ? const Color(0xFF221D15)
+                      : const Color(0xFFF3EEE3),
                   border: Border.all(
                     color: HomeScreen.nupeGreen.withValues(alpha: 0.3),
                     width: 2,
@@ -5186,10 +5229,10 @@ void _showAlbumSongsBottomSheet(
   PlayerController playerController,
 ) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-  final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-  final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
-  final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+  final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+  final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+  final sheetBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
+  final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
 
   showModalBottomSheet(
     context: context,
@@ -5372,10 +5415,10 @@ void _showArtistSongsBottomSheet(
   PlayerController playerController,
 ) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
-  final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-  final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6B728E);
-  final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
-  final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+  final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+  final subtitleColor = isDark ? Colors.white38 : const Color(0xFF6F6656);
+  final sheetBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
+  final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
 
   showModalBottomSheet(
     context: context,

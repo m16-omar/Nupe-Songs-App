@@ -16,7 +16,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _isSent = false;
 
   // Brand Colors
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 
@@ -62,10 +62,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final authController = context.watch<AuthController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF6B728E);
-    final backgroundColor = isDark ? const Color(0xFF03040B) : const Color(0xFFF6F8FD);
-    final cardColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF6F6656);
+    final backgroundColor = isDark ? const Color(0xFF03040B) : const Color(0xFFFAF7F1);
+    final cardColor = isDark ? const Color(0xFF15120D) : Colors.white;
     final borderColor = isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08);
 
     return Scaffold(
@@ -125,7 +125,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       height: 80,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isDark ? const Color(0xFF1E1E22) : Colors.white,
+                        color: isDark ? const Color(0xFF221D15) : Colors.white,
                         border: Border.all(
                           color: nupeGreen.withValues(alpha: 0.3),
                           width: 2,

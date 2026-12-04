@@ -84,14 +84,14 @@ class MyApp extends StatelessWidget {
             themeMode: settingsController.themeMode,
             theme: ThemeData(
               useMaterial3: true,
-              colorSchemeSeed: const Color(0xFF001199),
+              colorSchemeSeed: const Color(0xFFC9962B),
               brightness: Brightness.light,
             ),
             darkTheme: ThemeData(
               useMaterial3: true,
-              colorSchemeSeed: const Color(0xFF001199),
+              colorSchemeSeed: const Color(0xFFC9962B),
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color(0xFF08080A),
+              scaffoldBackgroundColor: const Color(0xFF070605),
             ),
             home: const SplashScreen(),
             builder: kIsWeb ? (context, child) => _PhoneFrame(child: child) : null,

@@ -20,16 +20,16 @@ class AlbumCard extends StatelessWidget {
   });
 
   // Brand Colors
-  static const Color nupeBlue = Color(0xFF001199);
+  static const Color nupeBlue = Color(0xFFC9962B);
   static const Color nupeGreen = Color(0xFF389F38);
   static const Color nupeRed = Color(0xFFE52A1A);
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
     final iconColor = isDark ? Colors.white24 : Colors.black26;
     final optionsIconColor = isDark ? Colors.white38 : Colors.black45;
 
@@ -172,10 +172,10 @@ class AlbumCard extends StatelessWidget {
 
   void _showAlbumOptionsSheet(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6B728E);
-    final coverBgColor = isDark ? const Color(0xFF1E1E22) : const Color(0xFFEFF2F9);
-    final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final subtitleColor = isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF6F6656);
+    final coverBgColor = isDark ? const Color(0xFF221D15) : const Color(0xFFF3EEE3);
+    final sheetBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
 
     final musicController = context.read<MusicController>();
     final playlistController = context.read<PlaylistController>();
@@ -282,8 +282,8 @@ class AlbumCard extends StatelessWidget {
 
   void _showAddPlaylistDialog(BuildContext context, PlaylistController playlistController, List<dynamic> songsList) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF0C1026);
-    final sheetBgColor = isDark ? const Color(0xFF141416) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF17140D);
+    final sheetBgColor = isDark ? const Color(0xFF15120D) : Colors.white;
 
     showModalBottomSheet(
       context: context,

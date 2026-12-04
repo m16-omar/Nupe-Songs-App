@@ -20,6 +20,8 @@ class SettingsController extends ChangeNotifier {
   String _downloadQuality = 'High';
   bool _downloadOverWifi = true;
   bool _hasUnreadNotifications = true;
+  // 3D effects: 'auto' (off when the device asks for reduced motion), 'on', 'off'.
+  String _effects3d = 'auto';
 
   final StorageService _storage = StorageService();
   bool _isStorageInitialized = false;
@@ -39,6 +41,23 @@ class SettingsController extends ChangeNotifier {
   String get downloadQuality => _downloadQuality;
   bool get downloadOverWifi => _downloadOverWifi;
   bool get hasUnreadNotifications => _hasUnreadNotifications;
+  String get effects3d => _effects3d;
+
+  /// Whether the 3D hero, card tilt, glow and moving backdrop are on.
+  /// Auto turns them off when the system asks for reduced motion.
+  bool effects3dEnabled(BuildContext context) {
+    if (_effects3d == 'on') return true;
+    if (_effects3d == 'off') return false;
+    return !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+  }
+
+  void setEffects3d(String mode) async {
+    if (!const {'auto', 'on', 'off'}.contains(mode)) return;
+    _effects3d = mode;
+    notifyListeners();
+    await _ensureStorage();
+    await _storage.setString('settings_effects_3d', mode);
+  }
 
   Future<void> _ensureStorage() async {
     if (!_isStorageInitialized) {
@@ -70,6 +89,8 @@ class SettingsController extends ChangeNotifier {
     _downloadQuality = _storage.getString('settings_download_quality') ?? 'High';
     _downloadOverWifi = _storage.getBool('settings_download_over_wifi', defaultValue: true);
     _hasUnreadNotifications = _storage.getBool('settings_has_unread_notifications', defaultValue: true);
+    final fx = _storage.getString('settings_effects_3d');
+    _effects3d = const {'auto', 'on', 'off'}.contains(fx) ? fx! : 'auto';
     notifyListeners();
   }
 
